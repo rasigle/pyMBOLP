@@ -1,0 +1,131 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pyertcactions"
+description = "Create DELMIA V5 robot actions from ERTC Technology#*.xml files."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Rainer Sigle", email = "rainer.sigle@live.de" },
+]
+keywords = [
+    "delmia",
+    "v5",
+    "ertc",
+    "olp",
+    "robotics",
+    "mercedes-benz",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering",
+    "Typing :: Typed",
+]
+dynamic = ["version"]
+dependencies = [
+    "pyv5robotlib @ git+https://github.com/rasigle/pyV5RobotLib.git",
+    "pymercedes @ git+https://github.com/rasigle/pyMercedes.git",
+]
+
+[project.urls]
+Homepage = "https://github.com/rasigle/pyErtcActions"
+Repository = "https://github.com/rasigle/pyErtcActions"
+Issues = "https://github.com/rasigle/pyErtcActions/issues"
+Changelog = "https://github.com/rasigle/pyErtcActions/blob/master/CHANGELOG.md"
+
+[project.optional-dependencies]
+test = [
+    "pytest>=9.1.1",
+    "pytest-cov>=6.0",
+]
+
+[project.scripts]
+pyertcactions = "pyertcactions.__main__:main"
+
+[dependency-groups]
+dev = [
+    "pyertcactions[test]",
+    "build",
+    "mypy>=2.4.0",
+    "black>=26.10.1",
+    "ruff>=0.17.1",
+]
+
+[tool.setuptools.dynamic]
+version = { attr = "pyertcactions.version.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["pyertcactions*"]
+
+[tool.setuptools.package-data]
+pyertcactions = ["py.typed"]
+
+[tool.uv]
+default-groups = ["dev"]
+override-dependencies = ["pyrobotlib", "pyv5"]
+
+[tool.uv.sources]
+pyv5 = { path = "../pyv5", editable = true }
+pyv5robotlib = { path = "../pyV5RobotLib", editable = true }
+pymercedes = { path = "../pyMercedes", editable = true }
+pyrobotlib = { path = "../pyRobotLib", editable = true }
+pykuka = { path = "../pyKuka", editable = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.coverage.run]
+branch = true
+source = ["pyertcactions"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+
+[tool.black]
+line-length = 88
+target-version = ["py311"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 88
+src = ["pyertcactions", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E", "F", "W", "I", "UP", "B", "SIM", "RUF", "N", "PLW",
+    "PIE", "LOG", "PYI", "TRY201", "S110", "BLE",
+]
+ignore = [
+    "E501",
+    "E402",
+    "N817",
+    "B904",
+    "SIM105",
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["pyertcactions"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "N802", "PLW0108"]
+"scripts/**" = ["BLE001", "S110"]
+"examples/**" = ["T201", "BLE001"]
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+warn_unused_ignores = true
+warn_redundant_casts = true

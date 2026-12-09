@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows-checks:
+    name: Python ${{ matrix.python-version }} on Windows
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - uses: astral-sh/setup-uv@v5
+      - name: Check out sibling dependencies
+        shell: pwsh
+        run: |
+          git clone https://github.com/rasigle/pyv5.git ../pyv5
+          git clone https://github.com/rasigle/pyV5RobotLib.git ../pyV5RobotLib
+          git clone https://github.com/rasigle/pyMercedes.git ../pyMercedes
+          git clone https://github.com/rasigle/pyRobotlib.git ../pyRobotLib
+          git clone https://github.com/rasigle/pyKuka.git ../pyKuka
+      - name: Install locked environment
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check .
+      - name: Type check
+        run: uv run mypy pyertcactions
+      - name: Test with coverage
+        run: uv run pytest --cov=pyertcactions --cov-report=term-missing
+      - name: Build distributions
+        run: uv run python -m build
+      - name: Check wheel includes typing marker
+        shell: pwsh
+        run: python -c "from pathlib import Path; from zipfile import ZipFile; wheel = next(Path('dist').glob('*.whl')); assert 'pyertcactions/py.typed' in ZipFile(wheel).namelist()"

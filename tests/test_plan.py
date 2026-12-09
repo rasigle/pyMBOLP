@@ -1,0 +1,169 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from pymercedes.mb_olp.ertc_proc_xml import (
+    ErtcTechnologyConfig,
+    ErtcTechnologyRepository,
+)
+
+from pyertcactions.plan import (
+    ACTION_VERSION,
+    plan_config,
+    plan_from_directory,
+    plan_from_repository,
+    summarize,
+)
+
+SPOT_XML = """\
+<?xml version="1.0" encoding="utf-8"?>
+<Root>
+	<TagGroupTechnolegies>
+		<TagGroupTechnology Name="212" NewTagGroup="False" AddTagName="False">Spot</TagGroupTechnology>
+	</TagGroupTechnolegies>
+	<ActionConfiguration>
+		<Action PROC="212" TK="SWP">
+			<ActionCommand Name="ServoGunExternal.Key_PTP_SPOT" ActionType="DoubleMoveMechanism" OLPInfo="OLPMoveAction" InlineForm="Key_PTP_SPOT" Direction="After"/>
+			<ActionCommand Name="ServoGunExternal.Key_LIN_SPOT" ActionType="DoubleMoveMechanism" OLPInfo="OLPMoveAction" InlineForm="Key_LIN_SPOT" Direction="After"/>
+		</Action>
+	</ActionConfiguration>
+</Root>
+"""
+
+GLUE_XML = """\
+<?xml version="1.0" encoding="utf-8"?>
+<Root>
+	<TagGroupTechnolegies>
+		<TagGroupTechnology Name="K410" NewTagGroup="True" AddTagName="True">MB_Gluing-1K</TagGroupTechnology>
+	</TagGroupTechnolegies>
+	<ActionConfiguration>
+		<Action PROC="K410" TK="KLB">
+			<ActionCommand Name="MB_GluingStatements.GlueInit" Time="0.0" Direction="Before" ActionType="Delay" OLPInfo="OLPAction" InlineForm="GlueInit"/>
+			<ActionCommand Name="MB_GluingStatements.GlueOn" Direction="After" ActionType="Trace" OLPInfo="OLPAction" InlineForm="GlueOn"/>
+			<ActionCommand Name="MB_GluingStatements.GlueOff" Direction="Before" ActionType="Trace" OLPInfo="OLPAction" InlineForm="GlueOff"/>
+		</Action>
+	</ActionConfiguration>
+</Root>
+"""
+
+CLINCH_DUP_XML = """\
+<?xml version="1.0" encoding="utf-8"?>
+<Root>
+	<TagGroupTechnolegies>
+		<TagGroupTechnology Name="C110">Clinchen</TagGroupTechnology>
+	</TagGroupTechnolegies>
+	<ActionConfiguration>
+		<Action PROC="C110" TK="CL">
+			<ActionCommand Name="MB_Clinching.GEN2_MAGFILL" ActionType="Delay" OLPInfo="OLPAction" InlineForm="GEN2_LOADCLIP"/>
+			<ActionCommand Name="MB_Clinching.GEN2_LOADCLIP" ActionType="Delay" OLPInfo="OLPAction" InlineForm="GEN2_LOADCLIP"/>
+			<ActionCommand Name="MB_Clinching.LIN_MB_CL_Process" Process="yes" ActionType="DoubleMoveMechanism" OLPInfo="OLPMoveAction" InlineForm="LIN_MB_CL_Process"/>
+		</Action>
+	</ActionConfiguration>
+</Root>
+"""
+
+EXAMPLES = Path(r"D:\Work\10_Dev\pyMercedes\examples\mb_olp\ertc_xml")
+
+
+def _write_tech(folder: Path, proc: str, xml: str) -> Path:
+    path = folder / f"Technology#{proc}.xml"
+    path.write_text(xml, encoding="utf-8")
+    return path
+
+
+class TestPlanConfig:
+    def test_spot_motion_commands_get_robot_motion_and_attributes(
+        self, tmp_path: Path
+    ) -> None:
+        path = _write_tech(tmp_path, "212", SPOT_XML)
+        config = ErtcTechnologyConfig.read_from_file(path)
+        task = plan_config(config)
+
+        assert task.name == "T_212"
+        assert task.proc == "212"
+        assert task.display_name == "Spot"
+        assert len(task.operations) == 2
+
+        ptp = task.operations[0]
+        assert ptp.name == "Key_PTP_SPOT"
+        assert ptp.needs_robot_motion is True
+        assert ptp.action.name == "ServoGunExternal.Key_PTP_SPOT"
+        assert ptp.action.action_type == "DoubleMoveMechanism"
+        assert ptp.action.proc == "212"
+        assert ptp.action.olp_info == "OLPMoveAction"
+        assert ptp.action.action_version == ACTION_VERSION
+        assert ptp.action.before_reference is False
+
+    def test_glue_delay_and_trace_do_not_create_motion(self, tmp_path: Path) -> None:
+        path = _write_tech(tmp_path, "K410", GLUE_XML)
+        task = plan_config(ErtcTechnologyConfig.read_from_file(path))
+
+        assert task.name == "K410"
+        assert [op.name for op in task.operations] == [
+            "GlueInit",
+            "GlueOn",
+            "GlueOff",
+        ]
+        assert [op.needs_robot_motion for op in task.operations] == [
+            False,
+            False,
+            False,
+        ]
+        assert task.operations[0].action.action_type == "Delay"
+        assert task.operations[0].action.before_reference is True
+        assert task.operations[1].action.action_type == "Trace"
+        assert task.operations[1].action.olp_info == "OLPAction"
+        assert task.operations[1].action.proc == "K410"
+
+    def test_duplicate_inline_forms_get_unique_operation_names(
+        self, tmp_path: Path
+    ) -> None:
+        path = _write_tech(tmp_path, "C110", CLINCH_DUP_XML)
+        task = plan_config(ErtcTechnologyConfig.read_from_file(path))
+        names = [op.name for op in task.operations]
+        assert names[0] == "GEN2_LOADCLIP"
+        assert names[1] == "MB_Clinching.GEN2_LOADCLIP"
+        assert names[2] == "LIN_MB_CL_Process"
+        assert len(set(names)) == 3
+        assert task.operations[2].needs_robot_motion is True
+
+
+class TestPlanFromRepository:
+    def test_one_task_per_file_sorted_by_proc(self, tmp_path: Path) -> None:
+        _write_tech(tmp_path, "K410", GLUE_XML)
+        _write_tech(tmp_path, "212", SPOT_XML)
+        repo = ErtcTechnologyRepository.from_directory(tmp_path)
+        tasks = plan_from_repository(repo)
+        assert [task.proc for task in tasks] == ["212", "K410"]
+        assert [task.name for task in tasks] == ["T_212", "K410"]
+
+    def test_plan_from_directory_matches_repository(self, tmp_path: Path) -> None:
+        _write_tech(tmp_path, "K410", GLUE_XML)
+        tasks = plan_from_directory(tmp_path)
+        assert len(tasks) == 1
+        assert tasks[0].proc == "K410"
+        assert "K410" in summarize(tasks)
+
+    def test_missing_folder_raises(self, tmp_path: Path) -> None:
+        with pytest.raises(NotADirectoryError):
+            plan_from_directory(tmp_path / "missing")
+
+
+@pytest.mark.skipif(
+    not EXAMPLES.is_dir(), reason="pymercedes example ERTC folder missing"
+)
+class TestRealExampleFolder:
+    def test_c110_and_k410(self) -> None:
+        tasks = plan_from_directory(EXAMPLES)
+        by_proc = {task.proc: task for task in tasks}
+        assert "C110" in by_proc
+        assert "K410" in by_proc
+        c110 = by_proc["C110"]
+        assert any(op.needs_robot_motion for op in c110.operations)
+        assert any(op.action.olp_info == "OLPMoveAction" for op in c110.operations)
+        assert all(op.action.action_version == "1.0" for op in c110.operations)
+        assert all(op.action.proc == "C110" for op in c110.operations)
+        k410 = by_proc["K410"]
+        assert all(op.action.proc == "K410" for op in k410.operations)
+        assert all(op.action.olp_info == "OLPAction" for op in k410.operations)
