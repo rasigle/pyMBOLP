@@ -4,34 +4,45 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+from typing import Any
 
 from pyv5robotlib import Robot, try_attach
 
-from pyertcactions.apply import ApplyResult, V5ActionCatalogWriter
-from pyertcactions.plan import PlannedTask, plan_from_directory, summarize
+from pyertcactions.apply import (
+    ApplyResult,
+    ExistingTaskAction,
+    V5ActionCatalogWriter,
+)
+from pyertcactions.plan import PlannedTask, tech_xmls_from_directory, summarize
 from pyertcactions.select import select_robot
 
 logger = logging.getLogger(__name__)
 
 
-def load_plan(folder: Path | str, *, recursive: bool = True) -> tuple[PlannedTask, ...]:
+def load_technology_files(folder: Path | str, *, recursive: bool = True) -> tuple[PlannedTask, ...]:
     """Load ``Technology#*.xml`` files from ``folder`` into a creation plan."""
     path = Path(folder)
     if not path.is_dir():
         raise FileNotFoundError(f"ERTC technology folder not found: {path}")
-    tasks = plan_from_directory(path, recursive=recursive)
+    tasks = tech_xmls_from_directory(path, recursive=recursive)
     logger.info(f"Loaded {len(tasks)} technology file(s) from {path}.")
     summary = summarize(tasks)
     if summary:
-        logger.info("Plan:\n%s", summary)
+        logger.info("Technology XMLs overview:\n%s", summary)
     return tasks
 
 
-def write_catalog(
-    robot: Robot, tasks: tuple[PlannedTask, ...] | list[PlannedTask]
+def create_actions(
+    robot: Robot,
+    tasks: tuple[PlannedTask, ...] | list[PlannedTask],
+    *,
+    session: Any | None = None,
+    existing_task: ExistingTaskAction | str = ExistingTaskAction.KEEP,
 ) -> ApplyResult:
     """Create the planned tasks, operations, and actions on ``robot``."""
-    result = V5ActionCatalogWriter(robot).apply(tasks)
+    result = V5ActionCatalogWriter(
+        robot, session=session, existing_task=existing_task
+    ).apply(tasks)
     logger.info(
         "Created %s task(s), %s operation(s), %s action(s), %s motion(s) on '%s'.",
         result.tasks,
@@ -46,12 +57,18 @@ def write_catalog(
     return result
 
 
-def run_catalog(folder: Path | str, *, recursive: bool = True) -> ApplyResult:
+def actions_for_technology_xmls(
+    folder: Path | str,
+    *,
+    recursive: bool = True,
+    existing_task: ExistingTaskAction | str = ExistingTaskAction.KEEP,
+) -> ApplyResult:
     """Attach to V5, select a robot, and create the ERTC action catalog.
 
     ``folder`` is a directory of ERTC ``Technology#*.xml`` files.
+    ``existing_task`` is ``keep``, ``clear-operations``, or ``delete-task``.
     """
-    tasks = load_plan(folder, recursive=recursive)
+    tasks = load_technology_files(folder, recursive=recursive)
     if not tasks:
         raise RuntimeError(f"No ERTC technology files found in {folder}.")
 
@@ -63,4 +80,4 @@ def run_catalog(folder: Path | str, *, recursive: bool = True) -> ApplyResult:
     if robot is None:
         raise RuntimeError("No robot selected.")
 
-    return write_catalog(robot, tasks)
+    return create_actions(robot, tasks, session=session, existing_task=existing_task)

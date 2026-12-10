@@ -7,7 +7,8 @@ import logging
 import sys
 from pathlib import Path
 
-from pyertcactions.catalog import run_catalog
+from pyertcactions.apply import ExistingTaskAction
+from pyertcactions.catalog import actions_for_technology_xmls
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -28,6 +29,16 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Do not scan subfolders for Technology#*.xml files.",
     )
+    parser.add_argument(
+        "--existing-task",
+        choices=[item.value for item in ExistingTaskAction],
+        default=ExistingTaskAction.KEEP.value,
+        help=(
+            "When a RobotTask with the planned name already exists: keep it, "
+            "remove all operations, or delete and recreate the task "
+            f"(default: {ExistingTaskAction.KEEP.value})."
+        ),
+    )
     args = parser.parse_args(argv)
 
     logging.basicConfig(
@@ -35,7 +46,11 @@ def main(argv: list[str] | None = None) -> int:
         format="%(levelname)s %(name)s: %(message)s",
     )
     try:
-        result = run_catalog(args.folder, recursive=not args.non_recursive)
+        result = actions_for_technology_xmls(
+            args.folder,
+            recursive=not args.non_recursive,
+            existing_task=args.existing_task,
+        )
     except (FileNotFoundError, RuntimeError, TypeError, ValueError) as exc:
         print(exc, file=sys.stderr)
         return 1

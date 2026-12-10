@@ -16,14 +16,22 @@ Requires Python 3.11 or later. Live V5 creation is Windows-only.
 For each `Technology#*.xml` file:
 
 - one RobotTask named after the PROC code
-- one operation per `ActionCommand`
-- one generic action on that operation, with string parameters
-  `ActionVersion=1.0`, `PROC=<process code>`, and `OLPInfo` from the XML
-  (`OLPMoveAction` or `OLPAction`)
+- one operation per `ActionCommand`, named exactly as the command `Name`
+  (including `#`)
+- one generic action with that same name as a child of the operation (the
+  Delay action itself is kept; no extra `DelayActivity` in front of it),
+  with string parameters
+  `ActionVersion=1.0`, `PROC=<process code>`, `OLPInfo` from the XML
+  (`OLPMoveAction` or `OLPAction`), and `ActionIcon` from the ERTC `icon`
+  attribute when it is set
 
 Motion commands (`OLPInfo=OLPMoveAction` or `ActionType=DoubleMoveMechanism`)
-also get a RobotMotion that targets an arbitrary existing tag on the robot
-(or a placeholder tag if the robot has none).
+also get a RobotMotion that targets a catalog tag in the document TagList.
+That tag is named after the process code and has a `PROC` attribute with
+the same value. Every RobotMotion is assigned tool and base number 1
+(`TOOL1` / `BASE1`). LIN actions (names such as `Key_LIN_SPOT`,
+`LIN_MB_CL_Process`, `WeldLIN`) also get MotionType LIN and a cartesian
+`m/s` motion profile.
 
 ## Requirements
 
@@ -67,14 +75,25 @@ Select the robot when V5 prompts. Or pass the folder on the command line:
 uv run python -m pyertcactions --folder D:\path\to\Standard-Tech_KSS9
 ```
 
+When a RobotTask with the planned name already exists, the writer can keep it
+(the library default), remove all of its operations, or delete and recreate
+the task. Set `EXISTING_TASK` in `examples/create_actions.py`, or pass
+`--existing-task`:
+
+```powershell
+uv run python -m pyertcactions --folder D:\path\to\Standard-Tech_KSS9 --existing-task delete-task
+```
+
 ## Library
 
 ```python
-from pyertcactions import load_plan, run_catalog, write_catalog
+from pyertcactions import ExistingTaskAction, load_technology_files, actions_for_technology_xmls, create_actions
 
-tasks = load_plan(r"D:\tech\Standard-Tech_KSS9")
+tasks = load_technology_files(r"D:\tech\Standard-Tech_KSS9")
 print(len(tasks), tasks[0].proc, len(tasks[0].operations))
 ```
 
-`run_catalog(folder)` attaches to V5, asks for a robot, and writes the plan.
-`write_catalog(robot, tasks)` writes onto a robot you already have.
+`actions_for_technology_xmls(folder)` attaches to V5, asks for a robot, and writes the plan.
+`create_actions(robot, tasks)` writes onto a robot you already have.
+Pass `existing_task=ExistingTaskAction.CLEAR_OPERATIONS` or
+`ExistingTaskAction.DELETE_TASK` to wipe a RobotTask that is already there.

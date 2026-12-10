@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 
-_INVALID = re.compile(r"[^A-Za-z0-9_.-]+")
+_INVALID = re.compile(r"[^A-Za-z0-9_]+")
 _REPEAT_UNDERSCORE = re.compile(r"_+")
 
 
@@ -19,6 +19,31 @@ def v5_name(text: str, *, fallback: str = "Item") -> str:
         prefix = fallback if fallback and fallback[0].isalpha() else "N"
         cleaned = f"{prefix}_{cleaned}"
     return cleaned
+
+
+def exact_name(text: str, *, fallback: str = "Item") -> str:
+    """Return ``text`` stripped; ``fallback`` when empty. Characters are kept."""
+    cleaned = (text or "").strip()
+    return cleaned if cleaned else fallback
+
+
+def unique_name(
+    candidates: Iterable[str | None],
+    used: set[str],
+    *,
+    fallback: str = "Item",
+) -> str:
+    """First unused exact name from ``candidates``, then ``fallback`` with a suffix."""
+    for raw in candidates:
+        if raw is None:
+            continue
+        name = exact_name(str(raw), fallback="")
+        if not name:
+            continue
+        if name not in used:
+            used.add(name)
+            return name
+    return _unique_suffix(exact_name(fallback, fallback="Item"), used)
 
 
 def unique_v5_name(
@@ -38,7 +63,10 @@ def unique_v5_name(
         if name not in used:
             used.add(name)
             return name
-    base = v5_name(fallback, fallback="Item")
+    return _unique_suffix(v5_name(fallback, fallback="Item"), used)
+
+
+def _unique_suffix(base: str, used: set[str]) -> str:
     name = base
     index = 2
     while name in used:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,13 +13,17 @@ from pymercedes.mb_olp.ertc_proc_xml import (
     ErtcTechnologyRepository,
 )
 
-from pyertcactions.names import unique_v5_name, v5_name
+from pyertcactions.names import exact_name, unique_name, v5_name
 
 ACTION_VERSION = "1.0"
 DEFAULT_MOVE_ACTION_TYPE = "DoubleMoveMechanism"
 DEFAULT_DELAY_ACTION_TYPE = "Delay"
 DEFAULT_MOVE_OLP_INFO = "OLPMoveAction"
 DEFAULT_OLP_INFO = "OLPAction"
+
+# LIN as its own token (Key_LIN_SPOT, LIN_MB_CL_Process) or a suffix (WeldLIN).
+_LIN_TOKEN = re.compile(r"(?:^|[^A-Za-z0-9])LIN(?:[^A-Za-z0-9]|$)", re.IGNORECASE)
+_LIN_SUFFIX = re.compile(r"[A-Za-z]LIN(?:[^A-Za-z]|$)", re.IGNORECASE)
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,6 +35,7 @@ class PlannedAction:
     proc: str
     olp_info: str
     action_version: str = ACTION_VERSION
+    action_icon: str = ""
     before_reference: bool = False
 
 
@@ -40,6 +46,7 @@ class PlannedOperation:
     name: str
     action: PlannedAction
     needs_robot_motion: bool
+    is_lin_motion: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,7 +60,7 @@ class PlannedTask:
     operations: tuple[PlannedOperation, ...]
 
 
-def plan_from_directory(
+def tech_xmls_from_directory(
     folder: Path | str, *, recursive: bool = True
 ) -> tuple[PlannedTask, ...]:
     """Load every ``Technology#*.xml`` in ``folder`` and return the V5 creation plan."""
@@ -99,24 +106,42 @@ def plan_command(
         DEFAULT_MOVE_OLP_INFO if move else DEFAULT_OLP_INFO
     )
     direction = (command.direction or "").strip().casefold()
-    operation_name = unique_v5_name(
-        (command.resolved_inline_form(), command.command_key, command.name),
+    action_icon = (command.icon or "").strip()
+    command_name = exact_name(command.name, fallback="Action")
+    operation_name = unique_name(
+        (command_name,),
         used_operation_names,
-        fallback="OP",
+        fallback=command_name,
+    )
+    lin = move and any(
+        is_lin_action_name(part)
+        for part in (command.name, command.command_key, command.inline_form or "")
     )
     action = PlannedAction(
-        name=v5_name(command.name, fallback="Action"),
+        name=command_name,
         action_type=action_type,
         proc=proc,
         olp_info=olp_info,
         action_version=ACTION_VERSION,
+        action_icon=action_icon,
         before_reference=direction == "before",
     )
     return PlannedOperation(
         name=operation_name,
         action=action,
         needs_robot_motion=move,
+        is_lin_motion=lin,
     )
+
+
+def is_lin_action_name(name: str) -> bool:
+    """True when ``name`` is a LIN motion (token ``LIN`` or suffix such as WeldLIN)."""
+    text = (name or "").strip()
+    if not text:
+        return False
+    if _LIN_TOKEN.search(text) is not None:
+        return True
+    return _LIN_SUFFIX.search(text) is not None
 
 
 def summarize(tasks: Iterable[PlannedTask]) -> str:

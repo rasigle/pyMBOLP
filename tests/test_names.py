@@ -1,4 +1,4 @@
-from pyertcactions.names import unique_v5_name, v5_name
+from pyertcactions.names import exact_name, unique_name, unique_v5_name, v5_name
 
 
 class TestV5Name:
@@ -13,6 +13,34 @@ class TestV5Name:
 
     def test_empty_falls_back(self) -> None:
         assert v5_name("   ", fallback="Item") == "Item"
+
+
+class TestExactName:
+    def test_keeps_hash_and_dots(self) -> None:
+        assert (
+            exact_name("MB_StudWelding_Weld.MB_StudWeldingUT#WeldLIN")
+            == "MB_StudWelding_Weld.MB_StudWeldingUT#WeldLIN"
+        )
+
+    def test_empty_falls_back(self) -> None:
+        assert exact_name("   ", fallback="Action") == "Action"
+
+
+class TestUniqueName:
+    def test_keeps_hash_and_suffixes_on_collision(self) -> None:
+        used: set[str] = set()
+        first = unique_name(
+            ["MB_StudWeldingUT#WeldLIN"],
+            used,
+            fallback="MB_StudWeldingUT#WeldLIN",
+        )
+        second = unique_name(
+            ["MB_StudWeldingUT#WeldLIN"],
+            used,
+            fallback="MB_StudWeldingUT#WeldLIN",
+        )
+        assert first == "MB_StudWeldingUT#WeldLIN"
+        assert second == "MB_StudWeldingUT#WeldLIN_2"
 
 
 class TestUniqueV5Name:

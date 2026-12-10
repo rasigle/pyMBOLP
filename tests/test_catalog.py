@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from pyertcactions.catalog import load_plan, run_catalog, write_catalog
+from pyertcactions.catalog import load_technology_files, actions_for_technology_xmls, create_actions
 from pyertcactions.plan import PlannedAction, PlannedOperation, PlannedTask
 
 GLUE_XML = """\
@@ -27,14 +27,14 @@ GLUE_XML = """\
 class TestLoadPlan:
     def test_loads_folder(self, tmp_path: Path) -> None:
         (tmp_path / "Technology#K410.xml").write_text(GLUE_XML, encoding="utf-8")
-        tasks = load_plan(tmp_path)
+        tasks = load_technology_files(tmp_path)
         assert len(tasks) == 1
         assert tasks[0].proc == "K410"
         assert tasks[0].operations[0].action.action_version == "1.0"
 
     def test_missing_folder_raises(self, tmp_path: Path) -> None:
         with pytest.raises(FileNotFoundError):
-            load_plan(tmp_path / "missing")
+            load_technology_files(tmp_path / "missing")
 
 
 class TestWriteAndRun:
@@ -42,8 +42,10 @@ class TestWriteAndRun:
         captured: dict[str, Any] = {}
 
         class FakeWriter:
-            def __init__(self, robot: Any) -> None:
+            def __init__(self, robot: Any, **kwargs: Any) -> None:
                 captured["robot"] = robot
+                captured["session"] = kwargs.get("session")
+                captured["existing_task"] = kwargs.get("existing_task")
 
             def apply(self, tasks: Any) -> SimpleNamespace:
                 captured["tasks"] = tasks
@@ -73,14 +75,38 @@ class TestWriteAndRun:
                 ),
             ),
         )
-        result = write_catalog(robot, plan)  # type: ignore[arg-type]
+        result = create_actions(robot, plan)  # type: ignore[arg-type]
         assert captured["robot"] is robot
         assert captured["tasks"] is plan
+        assert captured["session"] is None
+        assert captured["existing_task"].value == "keep"
         assert result.tasks == 1
+
+    def test_write_catalog_forwards_existing_task(self, monkeypatch: Any) -> None:
+        captured: dict[str, Any] = {}
+
+        class FakeWriter:
+            def __init__(self, robot: Any, **kwargs: Any) -> None:
+                captured["robot"] = robot
+                captured["existing_task"] = kwargs.get("existing_task")
+
+            def apply(self, tasks: Any) -> SimpleNamespace:
+                captured["tasks"] = tasks
+                return SimpleNamespace(
+                    tasks=1, operations=0, actions=0, motions=0, errors=[]
+                )
+
+        monkeypatch.setattr("pyertcactions.catalog.V5ActionCatalogWriter", FakeWriter)
+        create_actions(
+            SimpleNamespace(name="R1"),
+            (),
+            existing_task="delete-task",
+        )  # type: ignore[arg-type]
+        assert captured["existing_task"] == "delete-task"
 
     def test_write_catalog_logs_errors(self, monkeypatch: Any) -> None:
         class FakeWriter:
-            def __init__(self, _robot: Any) -> None:
+            def __init__(self, _robot: Any, **_kwargs: Any) -> None:
                 pass
 
             def apply(self, _tasks: Any) -> SimpleNamespace:
@@ -93,7 +119,7 @@ class TestWriteAndRun:
                 )
 
         monkeypatch.setattr("pyertcactions.catalog.V5ActionCatalogWriter", FakeWriter)
-        result = write_catalog(SimpleNamespace(name="R1"), ())  # type: ignore[arg-type]
+        result = create_actions(SimpleNamespace(name="R1"), ())  # type: ignore[arg-type]
         assert result.errors
 
     def test_run_catalog_selects_robot(self, tmp_path: Path, monkeypatch: Any) -> None:
@@ -104,19 +130,40 @@ class TestWriteAndRun:
             "pyertcactions.catalog.select_robot", lambda _session: robot
         )
         monkeypatch.setattr(
-            "pyertcactions.catalog.write_catalog",
-            lambda _robot, tasks: SimpleNamespace(
+            "pyertcactions.catalog.create_actions",
+            lambda _robot, tasks, **_kwargs: SimpleNamespace(
                 tasks=len(tasks), operations=1, actions=1, motions=0, errors=[]
             ),
         )
-        result = run_catalog(tmp_path)
+        result = actions_for_technology_xmls(tmp_path)
         assert result.tasks == 1
+
+    def test_run_catalog_forwards_existing_task(
+        self, tmp_path: Path, monkeypatch: Any
+    ) -> None:
+        (tmp_path / "Technology#K410.xml").write_text(GLUE_XML, encoding="utf-8")
+        captured: dict[str, Any] = {}
+        monkeypatch.setattr("pyertcactions.catalog.try_attach", lambda: object())
+        monkeypatch.setattr(
+            "pyertcactions.catalog.select_robot",
+            lambda _session: SimpleNamespace(name="R1"),
+        )
+
+        def fake_write(_robot: Any, tasks: Any, **kwargs: Any) -> SimpleNamespace:
+            captured["existing_task"] = kwargs.get("existing_task")
+            return SimpleNamespace(
+                tasks=len(tasks), operations=1, actions=1, motions=0, errors=[]
+            )
+
+        monkeypatch.setattr("pyertcactions.catalog.create_actions", fake_write)
+        actions_for_technology_xmls(tmp_path, existing_task="clear-operations")
+        assert captured["existing_task"] == "clear-operations"
 
     def test_run_catalog_requires_v5(self, tmp_path: Path, monkeypatch: Any) -> None:
         (tmp_path / "Technology#K410.xml").write_text(GLUE_XML, encoding="utf-8")
         monkeypatch.setattr("pyertcactions.catalog.try_attach", lambda: None)
         with pytest.raises(RuntimeError, match="Start DELMIA"):
-            run_catalog(tmp_path)
+            actions_for_technology_xmls(tmp_path)
 
     def test_run_catalog_requires_selection(
         self, tmp_path: Path, monkeypatch: Any
@@ -125,8 +172,8 @@ class TestWriteAndRun:
         monkeypatch.setattr("pyertcactions.catalog.try_attach", lambda: object())
         monkeypatch.setattr("pyertcactions.catalog.select_robot", lambda _session: None)
         with pytest.raises(RuntimeError, match="No robot selected"):
-            run_catalog(tmp_path)
+            actions_for_technology_xmls(tmp_path)
 
     def test_run_catalog_empty_folder(self, tmp_path: Path) -> None:
         with pytest.raises(RuntimeError, match="No ERTC technology files"):
-            run_catalog(tmp_path)
+            actions_for_technology_xmls(tmp_path)

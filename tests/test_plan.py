@@ -10,8 +10,9 @@ from pymercedes.mb_olp.ertc_proc_xml import (
 
 from pyertcactions.plan import (
     ACTION_VERSION,
+    is_lin_action_name,
     plan_config,
-    plan_from_directory,
+    tech_xmls_from_directory,
     plan_from_repository,
     summarize,
 )
@@ -39,9 +40,9 @@ GLUE_XML = """\
 	</TagGroupTechnolegies>
 	<ActionConfiguration>
 		<Action PROC="K410" TK="KLB">
-			<ActionCommand Name="MB_GluingStatements.GlueInit" Time="0.0" Direction="Before" ActionType="Delay" OLPInfo="OLPAction" InlineForm="GlueInit"/>
-			<ActionCommand Name="MB_GluingStatements.GlueOn" Direction="After" ActionType="Trace" OLPInfo="OLPAction" InlineForm="GlueOn"/>
-			<ActionCommand Name="MB_GluingStatements.GlueOff" Direction="Before" ActionType="Trace" OLPInfo="OLPAction" InlineForm="GlueOff"/>
+			<ActionCommand Name="MB_GluingStatements.GlueInit" Time="0.0" Direction="Before" ActionType="Delay" icon="I_GbfPCA_ADH" OLPInfo="OLPAction" InlineForm="GlueInit"/>
+			<ActionCommand Name="MB_GluingStatements.GlueOn" Direction="After" ActionType="Trace" icon="I_GbfPCA_ADH" OLPInfo="OLPAction" InlineForm="GlueOn"/>
+			<ActionCommand Name="MB_GluingStatements.GlueOff" Direction="Before" ActionType="Trace" icon="I_GbfPCA_ADH" OLPInfo="OLPAction" InlineForm="GlueOff"/>
 		</Action>
 	</ActionConfiguration>
 </Root>
@@ -86,14 +87,21 @@ class TestPlanConfig:
         assert len(task.operations) == 2
 
         ptp = task.operations[0]
-        assert ptp.name == "Key_PTP_SPOT"
+        assert ptp.name == "ServoGunExternal.Key_PTP_SPOT"
         assert ptp.needs_robot_motion is True
+        assert ptp.is_lin_motion is False
         assert ptp.action.name == "ServoGunExternal.Key_PTP_SPOT"
         assert ptp.action.action_type == "DoubleMoveMechanism"
         assert ptp.action.proc == "212"
         assert ptp.action.olp_info == "OLPMoveAction"
         assert ptp.action.action_version == ACTION_VERSION
+        assert ptp.action.action_icon == ""
         assert ptp.action.before_reference is False
+
+        lin = task.operations[1]
+        assert lin.name == "ServoGunExternal.Key_LIN_SPOT"
+        assert lin.needs_robot_motion is True
+        assert lin.is_lin_motion is True
 
     def test_glue_delay_and_trace_do_not_create_motion(self, tmp_path: Path) -> None:
         path = _write_tech(tmp_path, "K410", GLUE_XML)
@@ -101,32 +109,58 @@ class TestPlanConfig:
 
         assert task.name == "K410"
         assert [op.name for op in task.operations] == [
-            "GlueInit",
-            "GlueOn",
-            "GlueOff",
+            "MB_GluingStatements.GlueInit",
+            "MB_GluingStatements.GlueOn",
+            "MB_GluingStatements.GlueOff",
         ]
         assert [op.needs_robot_motion for op in task.operations] == [
             False,
             False,
             False,
         ]
+        assert all(op.is_lin_motion is False for op in task.operations)
         assert task.operations[0].action.action_type == "Delay"
         assert task.operations[0].action.before_reference is True
+        assert task.operations[0].action.action_icon == "I_GbfPCA_ADH"
         assert task.operations[1].action.action_type == "Trace"
         assert task.operations[1].action.olp_info == "OLPAction"
         assert task.operations[1].action.proc == "K410"
+        assert all(op.action.action_icon == "I_GbfPCA_ADH" for op in task.operations)
 
-    def test_duplicate_inline_forms_get_unique_operation_names(
-        self, tmp_path: Path
-    ) -> None:
+    def test_operation_and_action_use_action_command_name(self, tmp_path: Path) -> None:
         path = _write_tech(tmp_path, "C110", CLINCH_DUP_XML)
         task = plan_config(ErtcTechnologyConfig.read_from_file(path))
         names = [op.name for op in task.operations]
-        assert names[0] == "GEN2_LOADCLIP"
-        assert names[1] == "MB_Clinching.GEN2_LOADCLIP"
-        assert names[2] == "LIN_MB_CL_Process"
-        assert len(set(names)) == 3
+        assert names == [
+            "MB_Clinching.GEN2_MAGFILL",
+            "MB_Clinching.GEN2_LOADCLIP",
+            "MB_Clinching.LIN_MB_CL_Process",
+        ]
+        assert [op.action.name for op in task.operations] == names
         assert task.operations[2].needs_robot_motion is True
+        assert task.operations[2].is_lin_motion is True
+        assert task.operations[0].is_lin_motion is False
+
+    def test_keeps_hash_in_operation_and_action_names(self, tmp_path: Path) -> None:
+        xml = """\
+<?xml version="1.0" encoding="utf-8"?>
+<Root>
+	<TagGroupTechnolegies>
+		<TagGroupTechnology Name="78">Stud</TagGroupTechnology>
+	</TagGroupTechnolegies>
+	<ActionConfiguration>
+		<Action PROC="78" TK="ST">
+			<ActionCommand Name="MB_StudWelding_Weld.MB_StudWeldingUT#WeldLIN" ActionType="DoubleMoveMechanism" OLPInfo="OLPMoveAction" InlineForm="MB_StudWeldingUT#WeldLIN"/>
+		</Action>
+	</ActionConfiguration>
+</Root>
+"""
+        path = _write_tech(tmp_path, "78", xml)
+        task = plan_config(ErtcTechnologyConfig.read_from_file(path))
+        name = "MB_StudWelding_Weld.MB_StudWeldingUT#WeldLIN"
+        assert task.operations[0].name == name
+        assert task.operations[0].action.name == name
+        assert task.operations[0].is_lin_motion is True
 
 
 class TestPlanFromRepository:
@@ -140,14 +174,14 @@ class TestPlanFromRepository:
 
     def test_plan_from_directory_matches_repository(self, tmp_path: Path) -> None:
         _write_tech(tmp_path, "K410", GLUE_XML)
-        tasks = plan_from_directory(tmp_path)
+        tasks = tech_xmls_from_directory(tmp_path)
         assert len(tasks) == 1
         assert tasks[0].proc == "K410"
         assert "K410" in summarize(tasks)
 
     def test_missing_folder_raises(self, tmp_path: Path) -> None:
         with pytest.raises(NotADirectoryError):
-            plan_from_directory(tmp_path / "missing")
+            tech_xmls_from_directory(tmp_path / "missing")
 
 
 @pytest.mark.skipif(
@@ -155,15 +189,33 @@ class TestPlanFromRepository:
 )
 class TestRealExampleFolder:
     def test_c110_and_k410(self) -> None:
-        tasks = plan_from_directory(EXAMPLES)
+        tasks = tech_xmls_from_directory(EXAMPLES)
         by_proc = {task.proc: task for task in tasks}
         assert "C110" in by_proc
         assert "K410" in by_proc
         c110 = by_proc["C110"]
         assert any(op.needs_robot_motion for op in c110.operations)
+        assert any(op.is_lin_motion for op in c110.operations)
         assert any(op.action.olp_info == "OLPMoveAction" for op in c110.operations)
         assert all(op.action.action_version == "1.0" for op in c110.operations)
         assert all(op.action.proc == "C110" for op in c110.operations)
         k410 = by_proc["K410"]
         assert all(op.action.proc == "K410" for op in k410.operations)
         assert all(op.action.olp_info == "OLPAction" for op in k410.operations)
+        assert all(op.action.action_icon == "I_GbfPCA_ADH" for op in k410.operations)
+        assert all(op.is_lin_motion is False for op in k410.operations)
+
+
+class TestIsLinActionName:
+    def test_lin_tokens_and_suffixes(self) -> None:
+        assert is_lin_action_name("ServoGunExternal.Key_LIN_SPOT")
+        assert is_lin_action_name("LIN_MB_CL_Process")
+        assert is_lin_action_name("MB_StudWeldingUT#WeldLIN")
+        assert is_lin_action_name("ArcSeamStatement#keyIlfTyp_ArcOnLIN")
+        assert is_lin_action_name("ChangeDoser_LIN")
+
+    def test_ptp_and_clinch_are_not_lin(self) -> None:
+        assert is_lin_action_name("ServoGunExternal.Key_PTP_SPOT") is False
+        assert is_lin_action_name("MB_Clinching.GEN2_MAGFILL") is False
+        assert is_lin_action_name("Clinching") is False
+        assert is_lin_action_name("") is False
