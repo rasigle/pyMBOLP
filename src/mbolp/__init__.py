@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from mbolp.config import load_master_config
-from mbolp.convert import convert_usertech_to_ertc
-from mbolp.document import document_xmls
-from mbolp.extract import extract_usertech
 from mbolp.paths import Layout, default_layout
 from mbolp.pipeline import STEPS, build, run_steps
-from mbolp.source import assemble_source_folder
-from mbolp.v5 import create_nonprocess_actions, create_process_actions
+from mbolp.report.document import document_xmls
+from mbolp.steps.convert import convert_usertech_to_ertc
+from mbolp.steps.extract import extract_usertech
+from mbolp.steps.source import assemble_source_folder
+from mbolp.steps.v5 import create_nonprocess_actions, create_process_actions
 from mbolp.version import __version__
 
 __all__ = [

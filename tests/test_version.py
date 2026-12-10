@@ -1,4 +1,4 @@
-from pyertcactions.version import __version__
+from mbolp.version import __version__
 
 
 def test_version_is_a_nonempty_string() -> None:

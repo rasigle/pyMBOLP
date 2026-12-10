@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from pyertcactions.__main__ import main
+from mbolp.actions.__main__ import main
 
 
 class TestMain:
@@ -15,14 +15,14 @@ class TestMain:
 
     def test_success(self, tmp_path: Path, monkeypatch: Any) -> None:
         monkeypatch.setattr(
-            "pyertcactions.__main__.actions_for_technology_xmls",
+            "mbolp.actions.__main__.actions_for_technology_xmls",
             lambda folder, **_kwargs: SimpleNamespace(errors=[]),
         )
         assert main(["--folder", str(tmp_path)]) == 0
 
     def test_missing_folder_is_error(self, monkeypatch: Any) -> None:
         monkeypatch.setattr(
-            "pyertcactions.__main__.actions_for_technology_xmls",
+            "mbolp.actions.__main__.actions_for_technology_xmls",
             lambda folder, **_kwargs: (_ for _ in ()).throw(
                 FileNotFoundError("missing")
             ),
@@ -31,7 +31,7 @@ class TestMain:
 
     def test_apply_errors_return_two(self, tmp_path: Path, monkeypatch: Any) -> None:
         monkeypatch.setattr(
-            "pyertcactions.__main__.actions_for_technology_xmls",
+            "mbolp.actions.__main__.actions_for_technology_xmls",
             lambda folder, **_kwargs: SimpleNamespace(errors=["boom"]),
         )
         assert main(["--folder", str(tmp_path)]) == 2
@@ -45,7 +45,7 @@ class TestMain:
             return SimpleNamespace(errors=[])
 
         monkeypatch.setattr(
-            "pyertcactions.__main__.actions_for_technology_xmls", fake_run
+            "mbolp.actions.__main__.actions_for_technology_xmls", fake_run
         )
         assert (
             main(

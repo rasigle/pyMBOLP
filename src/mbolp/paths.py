@@ -11,7 +11,8 @@ PPTX_TEMPLATE_NAME = "MBOLP.potx"
 
 def repo_root() -> Path:
     """Return the checkout root that holds ``config/MasterConfig.json``."""
-    package_parent = Path(__file__).resolve().parent.parent
+    source_dir = Path(__file__).resolve().parents[1]
+    package_parent = source_dir.parent if source_dir.name == "src" else source_dir
     if (package_parent / "config" / MASTER_CONFIG_NAME).is_file():
         return package_parent
     cwd = Path.cwd()

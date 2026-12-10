@@ -9,11 +9,11 @@ from typing import Any
 import pytest
 
 from mbolp.__main__ import main
-from mbolp.document import document_xmls
 from mbolp.paths import Layout
 from mbolp.pipeline import STEPS, build, run_steps
-from mbolp.source import assemble_source_folder
-from mbolp.v5 import (
+from mbolp.report.document import document_xmls
+from mbolp.steps.source import assemble_source_folder
+from mbolp.steps.v5 import (
     create_nonprocess_actions,
     create_process_actions,
     plan_nonprocess_actions,
@@ -495,7 +495,7 @@ class TestNonProcessAndDocs:
                 ok=True,
             )
 
-        monkeypatch.setattr("mbolp.v5.actions_for_planned_tasks", fake_write)
+        monkeypatch.setattr("mbolp.steps.v5.actions_for_planned_tasks", fake_write)
         result = create_nonprocess_actions(
             tmp_path, config=config, existing_task="delete-task"
         )
@@ -514,7 +514,7 @@ class TestNonProcessAndDocs:
         (folder / "MB_ToolChange.xml").write_text("<a/>", encoding="utf-8")
         called: list[str] = []
         monkeypatch.setattr(
-            "mbolp.v5.actions_for_planned_tasks",
+            "mbolp.steps.v5.actions_for_planned_tasks",
             lambda *_args, **_kwargs: called.append("write"),
         )
         result = create_nonprocess_actions(tmp_path, config=config)
@@ -526,7 +526,7 @@ class TestNonProcessAndDocs:
     ) -> None:
         captured: dict[str, Any] = {}
         monkeypatch.setattr(
-            "mbolp.v5.actions_for_technology_xmls",
+            "mbolp.steps.v5.actions_for_technology_xmls",
             lambda folder, **kwargs: captured.update({"folder": folder, **kwargs})
             or SimpleNamespace(tasks=0, operations=0, actions=0, motions=0, errors=[]),
         )

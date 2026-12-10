@@ -12,7 +12,7 @@ from typing import Any
 
 from mbolp.config import iter_nonprocess_xmls, load_master_config, load_sort_rules
 from mbolp.paths import Layout, default_layout
-from mbolp.summaries import (
+from mbolp.report.summaries import (
     KIND_PROCESS,
     CommandRow,
     TechSummary,

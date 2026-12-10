@@ -6,9 +6,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-from mbolp.convert import convert_usertech_to_ertc, flatten_technology_xmls
-from mbolp.extract import extract_usertech, sort_usertechs
 from mbolp.paths import Layout
+from mbolp.steps.convert import convert_usertech_to_ertc, flatten_technology_xmls
+from mbolp.steps.extract import extract_usertech, sort_usertechs
 
 SAMPLE_XML = """\
 <?xml version="1.0" encoding="utf-8"?>
@@ -191,7 +191,7 @@ class TestConvertUsertech:
                 captured["kwargs"] = kwargs
                 return SimpleNamespace(failures=[], configs=[], written=[], skipped=[])
 
-        monkeypatch.setattr("mbolp.convert.KukaToErtcConverter", FakeConverter)
+        monkeypatch.setattr("mbolp.steps.convert.KukaToErtcConverter", FakeConverter)
         usertechs = tmp_path / "UserTechs"
         usertechs.mkdir()
         config = tmp_path / "MasterConfig.json"
@@ -216,7 +216,7 @@ class TestConvertUsertech:
                 captured["kwargs"] = kwargs
                 return SimpleNamespace(failures=[], configs=[], written=[], skipped=[])
 
-        monkeypatch.setattr("mbolp.convert.KukaToErtcConverter", FakeConverter)
+        monkeypatch.setattr("mbolp.steps.convert.KukaToErtcConverter", FakeConverter)
         usertechs = tmp_path / "UserTechs"
         usertechs.mkdir()
         config = tmp_path / "MasterConfig.json"

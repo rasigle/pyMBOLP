@@ -4,6 +4,11 @@ All notable changes to pyertcactions are recorded here.
 
 ## Unreleased
 
+### Moved
+
+- Sources live in `src/mbolp`, split into `steps`, `report` and `actions`.
+  `pyertcactions` remains as a compatibility alias for `mbolp.actions`.
+
 ### Changed
 
 - Docs summary slides: "KUKA UserTech packages with process mapping" and

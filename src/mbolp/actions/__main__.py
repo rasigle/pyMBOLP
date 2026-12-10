@@ -1,4 +1,4 @@
-"""CLI: ``python -m pyertcactions --folder PATH``."""
+"""CLI: ``python -m mbolp.actions --folder PATH``."""
 
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ import logging
 import sys
 from pathlib import Path
 
-from pyertcactions.apply import ExistingTaskAction
-from pyertcactions.catalog import actions_for_technology_xmls
+from mbolp.actions.apply import ExistingTaskAction
+from mbolp.actions.catalog import actions_for_technology_xmls
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -7,14 +7,14 @@ import logging
 import sys
 from pathlib import Path
 
-from mbolp.convert import convert_usertech_to_ertc
-from mbolp.document import document_xmls
-from mbolp.extract import extract_usertech
+from mbolp.actions import ExistingTaskAction
 from mbolp.paths import Layout, default_layout
 from mbolp.pipeline import STEPS, build, run_steps
-from mbolp.source import assemble_source_folder
-from mbolp.v5 import create_nonprocess_actions, create_process_actions
-from pyertcactions import ExistingTaskAction
+from mbolp.report.document import document_xmls
+from mbolp.steps.convert import convert_usertech_to_ertc
+from mbolp.steps.extract import extract_usertech
+from mbolp.steps.source import assemble_source_folder
+from mbolp.steps.v5 import create_nonprocess_actions, create_process_actions
 
 
 def _add_root(parser: argparse.ArgumentParser) -> None:

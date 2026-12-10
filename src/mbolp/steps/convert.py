@@ -11,8 +11,8 @@ from typing import Any
 from pymercedes.mb_olp import ConvertResult, KukaToErtcConverter
 
 from mbolp.config import load_pipeline_options
-from mbolp.extract import copy_flat_xml
 from mbolp.paths import Layout, default_layout
+from mbolp.steps.extract import copy_flat_xml
 
 logger = logging.getLogger(__name__)
 

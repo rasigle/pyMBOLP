@@ -1,26 +1,31 @@
 # MBOLP
 
-[![CI](https://github.com/rasigle/pyErtcActions/actions/workflows/ci.yml/badge.svg)](https://github.com/rasigle/pyErtcActions/actions/workflows/ci.yml)
+[![CI](https://github.com/rasigle/pyMBOLP/actions/workflows/ci.yml/badge.svg)](https://github.com/rasigle/pyErtcActions/actions/workflows/ci.yml)
 
-Build a Mercedes-Benz OLP package from KUKA `.kop` files: extract UserTech XML,
-convert it to ERTC `Technology#*.xml`, write DELMIA V5 actions, and document
+Build pipeline for Mercedes-Benz Offline Programming (OLP) package MBOLP.
+
+Input data is a set of KUKA `.kop` files. UserTech XML files are extracted, converted to ERTC `Technology#*.xml` and assembled in a specific directory layout.
+
+For testing purposes V5 actions can be created in V5., and document
 the result.
 
-The V5 catalog writer is the `pyertcactions` package in this repo.
-`examples/create_actions.py` is the step-3 testing helper.
+## Requirements
+- Python 3.11 or later. 
+- Robottask and action creation in DELMIA V5 is Windows-only.
 
-Requires Python 3.11 or later. Live V5 creation is Windows-only.
 
 ## Pipeline
 
 | Step | What it does | Call it alone |
 | --- | --- | --- |
-| 1 `extract` | UserTech XML from `.kop` files into `work/01_UserTechs` and a flat `work/02_SortedUserTechs` (`Kuka` / `MB` / `NoProcCode` / `NoDelivery`) | `examples/01_extract_usertech.py` or `python -m mbolp extract --kops PATH` |
+| 1 `extract` | UserTech XML extraction from a set of `.kop` files<br>Two folder sets are created:<br>1. folders per UserTech application<br>2. directly sorted into `Kuka` / `MB` / `NoProcCode` / `NoDelivery` | `examples/01_extract_usertech.py` or `python -m mbolp extract --kops PATH` |
 | 2 `convert` | ERTC `Technology#*.xml` into `work/03_TechnologyXML` and a flat `work/04_SortedTechnologyXML` | `examples/02_convert_ertc.py` or `python -m mbolp convert` |
+| 3 `assemble` | Copy UserTech XML, Technology XML, and MasterConfig into `work/06_Source` | `examples/06_assemble_source.py` or `python -m mbolp source` |
+| 4 `document` | Markdown and PowerPoint summary of PROC codes, ActionCommands, and inline forms | `examples/05_document_xmls.py` or `python -m mbolp docs` |
+
+
 | 3 `v5-process` | V5 tasks from process Technology XML (needs DELMIA) | `examples/03_create_v5_process_actions.py` or `python -m mbolp v5-process` |
 | 4 `v5-nonprocess` | One V5 RobotTask per non-process UserTech XML; one action per inline form (needs DELMIA) | `examples/04_create_v5_nonprocess_actions.py` or `python -m mbolp v5-nonprocess` |
-| 5 `docs` | Markdown and PowerPoint summary of PROC codes, ActionCommands, and inline forms | `examples/05_document_xmls.py` or `python -m mbolp docs` |
-| `source` | Copy UserTech XML, Technology XML, and MasterConfig into `work/06_Source` | `examples/06_assemble_source.py` or `python -m mbolp source` |
 
 Work folders for examples 01-06 live in `examples/folders.py` (and on
 `Layout`). Point `KOP_FOLDER` there at a DailyBundle or `work/kops`.
@@ -100,7 +105,7 @@ Without it, the docs step still writes `work/05_docs/xml_index.md`.
 
 Do not commit DailyBundle KOPs or generated XML.
 
-## V5 catalog writer (`pyertcactions`)
+## V5 catalog writer (`mbolp.actions`)
 
 For each `Technology#*.xml` file:
 
@@ -144,7 +149,7 @@ uv run python examples/create_actions.py
 Select the robot when V5 prompts. Or pass the folder on the command line:
 
 ```powershell
-uv run python -m pyertcactions --folder D:\path\to\Standard-Tech_KSS9
+uv run python -m mbolp.actions --folder D:\path\to\Standard-Tech_KSS9
 ```
 
 When a RobotTask with the planned name already exists, the writer can keep it
@@ -153,13 +158,13 @@ the task. Set `EXISTING_TASK` in `examples/create_actions.py`, or pass
 `--existing-task`:
 
 ```powershell
-uv run python -m pyertcactions --folder D:\path\to\Standard-Tech_KSS9 --existing-task delete-task
+uv run python -m mbolp.actions --folder D:\path\to\Standard-Tech_KSS9 --existing-task delete-task
 ```
 
 ### Library
 
 ```python
-from pyertcactions import ExistingTaskAction, load_technology_files, actions_for_technology_xmls, create_actions
+from mbolp.actions import ExistingTaskAction, load_technology_files, actions_for_technology_xmls, create_actions
 
 tasks = load_technology_files(r"D:\tech\Standard-Tech_KSS9")
 print(len(tasks), tasks[0].proc, len(tasks[0].operations))

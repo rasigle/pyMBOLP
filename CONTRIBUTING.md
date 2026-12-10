@@ -20,7 +20,7 @@ uv sync
 
 ```powershell
 uv run ruff check .
-uv run mypy mbolp pyertcactions
+uv run mypy src
 uv run pytest --cov=mbolp --cov=pyertcactions --cov-report=term-missing
 uv run python -m build
 ```
@@ -36,5 +36,5 @@ checks you ran. Do not include V5 session data or customer project files.
 ## Releases
 
 The maintainer publishes GitHub Releases from version tags. Update
-`pyertcactions/version.py` and `CHANGELOG.md`, run the checks above, create a
+`src/mbolp/version.py` and `CHANGELOG.md`, run the checks above, create a
 `vX.Y.Z` tag, and attach source and wheel distributions.

@@ -12,12 +12,12 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from mbolp.convert import convert_usertech_to_ertc
-from mbolp.document import document_xmls
-from mbolp.extract import extract_usertech
 from mbolp.paths import Layout, default_layout
-from mbolp.source import assemble_source_folder
-from mbolp.v5 import create_nonprocess_actions, create_process_actions
+from mbolp.report.document import document_xmls
+from mbolp.steps.convert import convert_usertech_to_ertc
+from mbolp.steps.extract import extract_usertech
+from mbolp.steps.source import assemble_source_folder
+from mbolp.steps.v5 import create_nonprocess_actions, create_process_actions
 
 logger = logging.getLogger(__name__)
 

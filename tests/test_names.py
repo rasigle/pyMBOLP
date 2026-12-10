@@ -1,4 +1,4 @@
-from pyertcactions.names import exact_name, unique_name, unique_v5_name, v5_name
+from mbolp.actions.names import exact_name, unique_name, unique_v5_name, v5_name
 
 
 class TestV5Name:

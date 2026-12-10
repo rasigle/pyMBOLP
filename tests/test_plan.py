@@ -8,7 +8,7 @@ from pymercedes.mb_olp.ertc_proc_xml import (
     ErtcTechnologyRepository,
 )
 
-from pyertcactions.plan import (
+from mbolp.actions.plan import (
     ACTION_VERSION,
     is_lin_action_name,
     plan_config,

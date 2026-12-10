@@ -58,7 +58,7 @@ docs = [
 
 [project.scripts]
 mbolp = "mbolp.__main__:main"
-pyertcactions = "pyertcactions.__main__:main"
+pyertcactions = "mbolp.actions.__main__:main"
 
 [dependency-groups]
 dev = [
@@ -70,9 +70,10 @@ dev = [
 ]
 
 [tool.setuptools.dynamic]
-version = { attr = "pyertcactions.version.__version__" }
+version = { attr = "mbolp.version.__version__" }
 
 [tool.setuptools.packages.find]
+where = ["src"]
 include = ["mbolp*", "pyertcactions*"]
 
 [tool.setuptools.package-data]
@@ -92,7 +93,7 @@ pykuka = { path = "../pyKuka", editable = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["."]
+pythonpath = ["src"]
 
 [tool.coverage.run]
 branch = true
@@ -109,7 +110,7 @@ target-version = ["py311"]
 [tool.ruff]
 target-version = "py311"
 line-length = 88
-src = ["mbolp", "pyertcactions", "tests"]
+src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = [

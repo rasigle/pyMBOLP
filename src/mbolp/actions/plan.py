@@ -21,7 +21,7 @@ from pymercedes.mb_olp.ertc_proc_xml import (
     ErtcTechnologyRepository,
 )
 
-from pyertcactions.names import exact_name, unique_name, v5_name
+from mbolp.actions.names import exact_name, unique_name, v5_name
 
 ACTION_VERSION = "1.0"
 DEFAULT_MOVE_ACTION_TYPE = "DoubleMoveMechanism"

@@ -13,7 +13,7 @@ import sys
 from folders import LAYOUT, TECHNOLOGY_XML
 
 from mbolp import create_process_actions
-from pyertcactions import ExistingTaskAction
+from mbolp.actions import ExistingTaskAction
 
 EXISTING_TASK = ExistingTaskAction.DELETE_TASK
 

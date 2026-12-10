@@ -1,18 +1,18 @@
 """Create DELMIA V5 robot actions from ERTC ``Technology#*.xml`` files."""
 
-from pyertcactions.apply import (
+from mbolp.actions.apply import (
     ApplyResult,
     ExistingTaskAction,
     V5ActionCatalogWriter,
     first_or_create_tag,
 )
-from pyertcactions.catalog import (
+from mbolp.actions.catalog import (
     actions_for_planned_tasks,
     actions_for_technology_xmls,
     create_actions,
     load_technology_files,
 )
-from pyertcactions.plan import (
+from mbolp.actions.plan import (
     ACTION_VERSION,
     PlannedAction,
     PlannedOperation,
@@ -23,8 +23,8 @@ from pyertcactions.plan import (
     summarize,
     tech_xmls_from_directory,
 )
-from pyertcactions.select import robot_from_product, select_robot
-from pyertcactions.version import __version__
+from mbolp.actions.select import robot_from_product, select_robot
+from mbolp.version import __version__
 
 __all__ = [
     "ACTION_VERSION",

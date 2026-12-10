@@ -3,7 +3,7 @@ from typing import Any
 
 import pytest
 
-from pyertcactions.select import (
+from mbolp.actions.select import (
     _product_name,
     _selection_count,
     robot_from_product,
@@ -15,10 +15,10 @@ class TestRobotFromProduct:
     def test_returns_robot_when_product_is_robot(self, monkeypatch: Any) -> None:
         product = SimpleNamespace(name="010RB_100")
         monkeypatch.setattr(
-            "pyertcactions.select.is_robot", lambda item: item is product
+            "mbolp.actions.select.is_robot", lambda item: item is product
         )
         monkeypatch.setattr(
-            "pyertcactions.select.Robot", lambda item: SimpleNamespace(wrapped=item)
+            "mbolp.actions.select.Robot", lambda item: SimpleNamespace(wrapped=item)
         )
         robot = robot_from_product(product)
         assert robot is not None
@@ -28,17 +28,17 @@ class TestRobotFromProduct:
         parent = SimpleNamespace(name="010RB_100", parent=None)
         child = SimpleNamespace(name="Link.1", parent=parent)
         monkeypatch.setattr(
-            "pyertcactions.select.is_robot", lambda item: item is parent
+            "mbolp.actions.select.is_robot", lambda item: item is parent
         )
         monkeypatch.setattr(
-            "pyertcactions.select.Robot", lambda item: SimpleNamespace(wrapped=item)
+            "mbolp.actions.select.Robot", lambda item: SimpleNamespace(wrapped=item)
         )
         robot = robot_from_product(child)
         assert robot is not None
         assert robot.wrapped is parent
 
     def test_returns_none_when_no_robot_in_chain(self, monkeypatch: Any) -> None:
-        monkeypatch.setattr("pyertcactions.select.is_robot", lambda _item: False)
+        monkeypatch.setattr("mbolp.actions.select.is_robot", lambda _item: False)
         product = SimpleNamespace(name="Fixture", parent=None)
         assert robot_from_product(product) is None
 
@@ -75,11 +75,11 @@ class TestSelectRobot:
             application=SimpleNamespace(try_active_document=lambda: document)
         )
         monkeypatch.setattr(
-            "pyertcactions.select.Product",
+            "mbolp.actions.select.Product",
             lambda com: SimpleNamespace(name="010RB_100", com=com),
         )
         monkeypatch.setattr(
-            "pyertcactions.select.robot_from_product",
+            "mbolp.actions.select.robot_from_product",
             lambda _product: SimpleNamespace(name="010RB_100"),
         )
         robot = select_robot(session)  # type: ignore[arg-type]
@@ -114,10 +114,10 @@ class TestSelectRobot:
             application=SimpleNamespace(try_active_document=lambda: document)
         )
         monkeypatch.setattr(
-            "pyertcactions.select.Product",
+            "mbolp.actions.select.Product",
             lambda com: SimpleNamespace(name="Fixture", com=com),
         )
-        monkeypatch.setattr("pyertcactions.select.robot_from_product", lambda _p: None)
+        monkeypatch.setattr("mbolp.actions.select.robot_from_product", lambda _p: None)
         with pytest.raises(RuntimeError, match="is not a robot"):
             select_robot(session)  # type: ignore[arg-type]
 

@@ -27,8 +27,8 @@ from pyv5robotlib.utils.com_out import (
 )
 from pywintypes import com_error
 
-from pyertcactions.names import v5_name
-from pyertcactions.plan import PlannedAction, PlannedOperation, PlannedTask
+from mbolp.actions.names import v5_name
+from mbolp.actions.plan import PlannedAction, PlannedOperation, PlannedTask
 
 logger = logging.getLogger(__name__)
 

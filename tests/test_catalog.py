@@ -6,13 +6,13 @@ from typing import Any
 
 import pytest
 
-from pyertcactions.catalog import (
+from mbolp.actions.catalog import (
     actions_for_planned_tasks,
     actions_for_technology_xmls,
     create_actions,
     load_technology_files,
 )
-from pyertcactions.plan import PlannedAction, PlannedOperation, PlannedTask
+from mbolp.actions.plan import PlannedAction, PlannedOperation, PlannedTask
 
 GLUE_XML = """\
 <?xml version="1.0" encoding="utf-8"?>
@@ -58,7 +58,7 @@ class TestWriteAndRun:
                     tasks=1, operations=1, actions=1, motions=0, errors=[]
                 )
 
-        monkeypatch.setattr("pyertcactions.catalog.V5ActionCatalogWriter", FakeWriter)
+        monkeypatch.setattr("mbolp.actions.catalog.V5ActionCatalogWriter", FakeWriter)
         robot = SimpleNamespace(name="R1")
         plan = (
             PlannedTask(
@@ -101,7 +101,7 @@ class TestWriteAndRun:
                     tasks=1, operations=0, actions=0, motions=0, errors=[]
                 )
 
-        monkeypatch.setattr("pyertcactions.catalog.V5ActionCatalogWriter", FakeWriter)
+        monkeypatch.setattr("mbolp.actions.catalog.V5ActionCatalogWriter", FakeWriter)
         create_actions(
             SimpleNamespace(name="R1"),
             (),
@@ -123,19 +123,19 @@ class TestWriteAndRun:
                     errors=["Operation 'GlueInit' on task 'K410': boom"],
                 )
 
-        monkeypatch.setattr("pyertcactions.catalog.V5ActionCatalogWriter", FakeWriter)
+        monkeypatch.setattr("mbolp.actions.catalog.V5ActionCatalogWriter", FakeWriter)
         result = create_actions(SimpleNamespace(name="R1"), ())  # type: ignore[arg-type]
         assert result.errors
 
     def test_run_catalog_selects_robot(self, tmp_path: Path, monkeypatch: Any) -> None:
         (tmp_path / "Technology#K410.xml").write_text(GLUE_XML, encoding="utf-8")
         robot = SimpleNamespace(name="R1")
-        monkeypatch.setattr("pyertcactions.catalog.try_attach", lambda: object())
+        monkeypatch.setattr("mbolp.actions.catalog.try_attach", lambda: object())
         monkeypatch.setattr(
-            "pyertcactions.catalog.select_robot", lambda _session: robot
+            "mbolp.actions.catalog.select_robot", lambda _session: robot
         )
         monkeypatch.setattr(
-            "pyertcactions.catalog.create_actions",
+            "mbolp.actions.catalog.create_actions",
             lambda _robot, tasks, **_kwargs: SimpleNamespace(
                 tasks=len(tasks), operations=1, actions=1, motions=0, errors=[]
             ),
@@ -148,9 +148,9 @@ class TestWriteAndRun:
     ) -> None:
         (tmp_path / "Technology#K410.xml").write_text(GLUE_XML, encoding="utf-8")
         captured: dict[str, Any] = {}
-        monkeypatch.setattr("pyertcactions.catalog.try_attach", lambda: object())
+        monkeypatch.setattr("mbolp.actions.catalog.try_attach", lambda: object())
         monkeypatch.setattr(
-            "pyertcactions.catalog.select_robot",
+            "mbolp.actions.catalog.select_robot",
             lambda _session: SimpleNamespace(name="R1"),
         )
 
@@ -160,13 +160,13 @@ class TestWriteAndRun:
                 tasks=len(tasks), operations=1, actions=1, motions=0, errors=[]
             )
 
-        monkeypatch.setattr("pyertcactions.catalog.create_actions", fake_write)
+        monkeypatch.setattr("mbolp.actions.catalog.create_actions", fake_write)
         actions_for_technology_xmls(tmp_path, existing_task="clear-operations")
         assert captured["existing_task"] == "clear-operations"
 
     def test_run_catalog_requires_v5(self, tmp_path: Path, monkeypatch: Any) -> None:
         (tmp_path / "Technology#K410.xml").write_text(GLUE_XML, encoding="utf-8")
-        monkeypatch.setattr("pyertcactions.catalog.try_attach", lambda: None)
+        monkeypatch.setattr("mbolp.actions.catalog.try_attach", lambda: None)
         with pytest.raises(RuntimeError, match="Start DELMIA"):
             actions_for_technology_xmls(tmp_path)
 
@@ -174,8 +174,8 @@ class TestWriteAndRun:
         self, tmp_path: Path, monkeypatch: Any
     ) -> None:
         (tmp_path / "Technology#K410.xml").write_text(GLUE_XML, encoding="utf-8")
-        monkeypatch.setattr("pyertcactions.catalog.try_attach", lambda: object())
-        monkeypatch.setattr("pyertcactions.catalog.select_robot", lambda _session: None)
+        monkeypatch.setattr("mbolp.actions.catalog.try_attach", lambda: object())
+        monkeypatch.setattr("mbolp.actions.catalog.select_robot", lambda _session: None)
         with pytest.raises(RuntimeError, match="No robot selected"):
             actions_for_technology_xmls(tmp_path)
 
@@ -190,9 +190,9 @@ class TestWriteAndRun:
     def test_planned_tasks_writes(self, monkeypatch: Any) -> None:
         captured: dict[str, Any] = {}
         robot = SimpleNamespace(name="R1")
-        monkeypatch.setattr("pyertcactions.catalog.try_attach", lambda: object())
+        monkeypatch.setattr("mbolp.actions.catalog.try_attach", lambda: object())
         monkeypatch.setattr(
-            "pyertcactions.catalog.select_robot", lambda _session: robot
+            "mbolp.actions.catalog.select_robot", lambda _session: robot
         )
 
         def fake_write(_robot: Any, tasks: Any, **kwargs: Any) -> SimpleNamespace:
@@ -202,7 +202,7 @@ class TestWriteAndRun:
                 tasks=len(tasks), operations=1, actions=1, motions=0, errors=[]
             )
 
-        monkeypatch.setattr("pyertcactions.catalog.create_actions", fake_write)
+        monkeypatch.setattr("mbolp.actions.catalog.create_actions", fake_write)
         plan = (
             PlannedTask(
                 name="MB_ToolChange",
