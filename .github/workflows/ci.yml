@@ -33,11 +33,11 @@ jobs:
       - name: Lint
         run: uv run ruff check .
       - name: Type check
-        run: uv run mypy pyertcactions
+        run: uv run mypy mbolp pyertcactions
       - name: Test with coverage
-        run: uv run pytest --cov=pyertcactions --cov-report=term-missing
+        run: uv run pytest --cov=mbolp --cov=pyertcactions --cov-report=term-missing
       - name: Build distributions
         run: uv run python -m build
       - name: Check wheel includes typing marker
         shell: pwsh
-        run: python -c "from pathlib import Path; from zipfile import ZipFile; wheel = next(Path('dist').glob('*.whl')); assert 'pyertcactions/py.typed' in ZipFile(wheel).namelist()"
+        run: python -c "from pathlib import Path; from zipfile import ZipFile; wheel = next(Path('dist').glob('*.whl')); names = ZipFile(wheel).namelist(); assert 'pyertcactions/py.typed' in names; assert 'mbolp/py.typed' in names"

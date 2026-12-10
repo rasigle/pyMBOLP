@@ -22,6 +22,7 @@ def run_coverage():
         "run",
         "pytest",
         "tests/",
+        "--cov=mbolp",
         "--cov=pyertcactions",
         "--cov-report=term-missing",
         "--cov-report=html",
@@ -58,7 +59,9 @@ def analyze_coverage():
 
     files_coverage = []
     for filepath, file_data in data["files"].items():
-        if "pyertcactions" in filepath and "test" not in filepath:
+        if (
+            "pyertcactions" in filepath or "mbolp" in filepath
+        ) and "test" not in filepath:
             coverage_pct = file_data["summary"]["percent_covered"]
             missing_lines = file_data["summary"]["missing_lines"]
             files_coverage.append((filepath, coverage_pct, missing_lines))

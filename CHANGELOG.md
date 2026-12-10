@@ -4,8 +4,47 @@ All notable changes to pyertcactions are recorded here.
 
 ## Unreleased
 
+### Changed
+
+- Docs summary slides: "KUKA UserTech packages with process mapping" and
+  "KUKA UserTech packages without process mapping". Process columns are
+  Process Code, Tech code, Taggroup name, and Technology file. Non-process
+  lists one row per UserTech package (XML files in KUKA UserTech xmls).
+  Non-process detail slides are one package (application), not one XML file.
+
 ### Added
 
+- `work/06_Source` snapshot (`python -m mbolp source`,
+  `examples/06_assemble_source.py`) copies MasterConfig, UserTech XML, and
+  Technology XML into one folder. Default build includes this step.
+- Docs write a summary page plus per-technology tables of ActionCommands
+  (process ERTC) and inline forms (non-process UserTech), including PROC,
+  TK, tag groups, and icon.
+- Step 4 `v5-nonprocess` creates one V5 RobotTask per non-process UserTech
+  XML and one operation plus generic action per teachable inline form.
+  `plan_usertech_xml` is COM-free; live write uses `actions_for_planned_tasks`.
+- Numbered work folders for examples 01-05, shared in `examples/folders.py`
+  and `Layout`: `01_UserTechs`, `02_SortedUserTechs`, `03_TechnologyXML`,
+  `04_SortedTechnologyXML`, `05_docs`.
+- Convert writes a second tree, `work/04_SortedTechnologyXML`, with the
+  same `Technology#*.xml` files flattened (no package folders).
+- `IncludeUserXmlWithoutInlineCommands` in `MasterConfig.json` (default
+  `false`) controls whether UserTech XML without teachable inline forms
+  is copied into SortedUserTechs and converted to ERTC.
+- Extract writes a second tree, `work/02_SortedUserTechs`, with flat
+  `Kuka` / `MB` / `NoProcCode` / `NoDelivery` folders. Classification
+  uses `SortedUserTechs` in `config/MasterConfig.json` (process code plus
+  `iiQKA`/`MB_` name match; `MB_BaseProject` is `NoDelivery`).
+- PowerPoint docs accept a `.potx` or `.pptx` template (`--template`,
+  `document_xmls(template=...)`, `config/MBOLP.potx` when that file exists).
+- MBOLP pipeline: extract UserTech from `.kop` files, convert to ERTC
+  Technology XML, write V5 process actions, write V5 non-process UserTech
+  actions, and document the XML. Each step is a numbered example
+  (`examples/01_extract_usertech.py` … `05_document_xmls.py`) and a
+  `python -m mbolp <step>` command. `examples/build_mbolp.py` and
+  `python -m mbolp build` run extract, convert, source, and docs together
+  (`--v5` adds the DELMIA steps). Mapping lives in
+  `config/MasterConfig.json`. Generated output stays under `work/`.
 - Configurable handling of an existing RobotTask: keep it, remove all
   operations, or delete and recreate the task (`ExistingTaskAction`,
   `--existing-task`, `EXISTING_TASK` in `examples/create_actions.py`).

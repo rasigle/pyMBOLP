@@ -12,9 +12,10 @@ from pyertcactions.plan import (
     ACTION_VERSION,
     is_lin_action_name,
     plan_config,
-    tech_xmls_from_directory,
     plan_from_repository,
+    plan_usertech_xml,
     summarize,
+    tech_xmls_from_directory,
 )
 
 SPOT_XML = """\
@@ -204,6 +205,55 @@ class TestRealExampleFolder:
         assert all(op.action.olp_info == "OLPAction" for op in k410.operations)
         assert all(op.action.action_icon == "I_GbfPCA_ADH" for op in k410.operations)
         assert all(op.is_lin_motion is False for op in k410.operations)
+
+
+USERTECH_XML = """\
+<?xml version="1.0" encoding="utf-8"?>
+<KukaTechConfiguration Name="Demo" Version="1.0.0.0">
+  <Application Key="App" Name="Demo App">
+    <Inlineforms>
+      <InlineForm Key="Init" Name="INIT" DisplayText="Init" InlineFormIcon="I_Init">
+        <ParameterRef Key="P1" />
+      </InlineForm>
+      <MotionInlineForm Key="Move" DisplayName="Move" DefaultMotionType="LIN">
+        <MotionLin Key="MbIlfLinKey" Name="LIN" MotionType="LIN">
+          <ParameterRef Key="P2" />
+        </MotionLin>
+      </MotionInlineForm>
+      <ScopeInlineForm Key="Seam" Name="SEAM">
+        <InlineFormRef Key="Move" />
+      </ScopeInlineForm>
+    </Inlineforms>
+  </Application>
+</KukaTechConfiguration>
+"""
+
+
+class TestPlanUserTechXml:
+    def test_one_action_per_teachable_inline_form(self, tmp_path: Path) -> None:
+        path = tmp_path / "MB_ToolChange.xml"
+        path.write_text(USERTECH_XML, encoding="utf-8")
+        task = plan_usertech_xml(path)
+        assert task is not None
+        assert task.proc == "MB_ToolChange"
+        assert task.name == "MB_ToolChange"
+        assert [op.name for op in task.operations] == ["App.INIT", "App.Move"]
+        init = task.operations[0]
+        assert init.needs_robot_motion is False
+        assert init.action.action_type == "Delay"
+        assert init.action.olp_info == "OLPAction"
+        assert init.action.proc == "MB_ToolChange"
+        assert init.action.action_icon == "I_Init"
+        move = task.operations[1]
+        assert move.needs_robot_motion is True
+        assert move.is_lin_motion is True
+        assert move.action.action_type == "DoubleMoveMechanism"
+        assert move.action.olp_info == "OLPMoveAction"
+
+    def test_skips_non_tech_package(self, tmp_path: Path) -> None:
+        path = tmp_path / "other.xml"
+        path.write_text("<a/>", encoding="utf-8")
+        assert plan_usertech_xml(path) is None
 
 
 class TestIsLinActionName:

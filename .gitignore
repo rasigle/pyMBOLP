@@ -57,6 +57,22 @@ dmypy.json
 # Logs
 *.log
 
+# MBOLP conversion workspace (keep work/README.md)
+work/kops/
+work/UserTechs/
+work/SortedUserTechs/
+work/01_UserTechs/
+work/02_SortedUserTechs/
+work/03_TechnologyXML/
+work/04_SortedTechnologyXML/
+work/05_docs/
+work/06_Source/
+work/ActionsOut/
+work/docs/
+work/xml/
+work/Config-Files/
+*.kop
+
 # IDE / OS
 .idea/
 .vscode/

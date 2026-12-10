@@ -2,8 +2,8 @@ from pyertcactions.names import exact_name, unique_name, unique_v5_name, v5_name
 
 
 class TestV5Name:
-    def test_keeps_letters_digits_and_dots(self) -> None:
-        assert v5_name("MB_GluingStatements.GlueOn") == "MB_GluingStatements.GlueOn"
+    def test_replaces_dots_with_underscores(self) -> None:
+        assert v5_name("MB_GluingStatements.GlueOn") == "MB_GluingStatements_GlueOn"
 
     def test_replaces_spaces_and_odd_characters(self) -> None:
         assert v5_name("Glue On / Off") == "Glue_On_Off"

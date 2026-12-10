@@ -6,16 +6,22 @@ from pyertcactions.apply import (
     V5ActionCatalogWriter,
     first_or_create_tag,
 )
-from pyertcactions.catalog import load_technology_files, actions_for_technology_xmls, create_actions
+from pyertcactions.catalog import (
+    actions_for_planned_tasks,
+    actions_for_technology_xmls,
+    create_actions,
+    load_technology_files,
+)
 from pyertcactions.plan import (
     ACTION_VERSION,
     PlannedAction,
     PlannedOperation,
     PlannedTask,
     plan_config,
-    tech_xmls_from_directory,
     plan_from_repository,
+    plan_usertech_xml,
     summarize,
+    tech_xmls_from_directory,
 )
 from pyertcactions.select import robot_from_product, select_robot
 from pyertcactions.version import __version__
@@ -29,14 +35,16 @@ __all__ = [
     "PlannedTask",
     "V5ActionCatalogWriter",
     "__version__",
+    "actions_for_planned_tasks",
+    "actions_for_technology_xmls",
+    "create_actions",
     "first_or_create_tag",
     "load_technology_files",
     "plan_config",
-    "tech_xmls_from_directory",
     "plan_from_repository",
+    "plan_usertech_xml",
     "robot_from_product",
-    "actions_for_technology_xmls",
     "select_robot",
     "summarize",
-    "create_actions",
+    "tech_xmls_from_directory",
 ]

@@ -1,37 +1,60 @@
-# pyertcactions
+# MBOLP
 
 [![CI](https://github.com/rasigle/pyErtcActions/actions/workflows/ci.yml/badge.svg)](https://github.com/rasigle/pyErtcActions/actions/workflows/ci.yml)
 
-Create DELMIA V5 robot tasks, operations, and generic actions from a folder of
-ERTC `Technology#*.xml` files.
+Build a Mercedes-Benz OLP package from KUKA `.kop` files: extract UserTech XML,
+convert it to ERTC `Technology#*.xml`, write DELMIA V5 actions, and document
+the result.
 
-The tool reads technology files with [pymercedes](https://github.com/rasigle/pyMercedes)
-and writes the catalog onto a live robot through
-[pyv5robotlib](https://github.com/rasigle/pyV5RobotLib).
+The V5 catalog writer is the `pyertcactions` package in this repo.
+`examples/create_actions.py` is the step-3 testing helper.
 
 Requires Python 3.11 or later. Live V5 creation is Windows-only.
 
-## What it creates
+## Pipeline
 
-For each `Technology#*.xml` file:
+| Step | What it does | Call it alone |
+| --- | --- | --- |
+| 1 `extract` | UserTech XML from `.kop` files into `work/01_UserTechs` and a flat `work/02_SortedUserTechs` (`Kuka` / `MB` / `NoProcCode` / `NoDelivery`) | `examples/01_extract_usertech.py` or `python -m mbolp extract --kops PATH` |
+| 2 `convert` | ERTC `Technology#*.xml` into `work/03_TechnologyXML` and a flat `work/04_SortedTechnologyXML` | `examples/02_convert_ertc.py` or `python -m mbolp convert` |
+| 3 `v5-process` | V5 tasks from process Technology XML (needs DELMIA) | `examples/03_create_v5_process_actions.py` or `python -m mbolp v5-process` |
+| 4 `v5-nonprocess` | One V5 RobotTask per non-process UserTech XML; one action per inline form (needs DELMIA) | `examples/04_create_v5_nonprocess_actions.py` or `python -m mbolp v5-nonprocess` |
+| 5 `docs` | Markdown and PowerPoint summary of PROC codes, ActionCommands, and inline forms | `examples/05_document_xmls.py` or `python -m mbolp docs` |
+| `source` | Copy UserTech XML, Technology XML, and MasterConfig into `work/06_Source` | `examples/06_assemble_source.py` or `python -m mbolp source` |
 
-- one RobotTask named after the PROC code
-- one operation per `ActionCommand`, named exactly as the command `Name`
-  (including `#`)
-- one generic action with that same name as a child of the operation (the
-  Delay action itself is kept; no extra `DelayActivity` in front of it),
-  with string parameters
-  `ActionVersion=1.0`, `PROC=<process code>`, `OLPInfo` from the XML
-  (`OLPMoveAction` or `OLPAction`), and `ActionIcon` from the ERTC `icon`
-  attribute when it is set
+Work folders for examples 01-06 live in `examples/folders.py` (and on
+`Layout`). Point `KOP_FOLDER` there at a DailyBundle or `work/kops`.
+Generated XML stays under `work/` and is not committed.
 
-Motion commands (`OLPInfo=OLPMoveAction` or `ActionType=DoubleMoveMechanism`)
-also get a RobotMotion that targets a catalog tag in the document TagList.
-That tag is named after the process code and has a `PROC` attribute with
-the same value. Every RobotMotion is assigned tool and base number 1
-(`TOOL1` / `BASE1`). LIN actions (names such as `Key_LIN_SPOT`,
-`LIN_MB_CL_Process`, `WeldLIN`) also get MotionType LIN and a cartesian
-`m/s` motion profile.
+`config/MasterConfig.json` is the UserTech mapping for the full process
+(`UserTechs`) plus sort rules (`SortedUserTechs`) and
+`IncludeUserXmlWithoutInlineCommands` (default `false`). Extend it as
+packages are added.
+
+## Build everything at once
+
+The destination is one build that runs the whole chain:
+
+```powershell
+uv run python examples/build_mbolp.py
+uv run python -m mbolp build --kops "D:\path\to\DailyBundle"
+uv run python -m mbolp build --kops "D:\path\to\DailyBundle" --v5
+```
+
+The default build is extract, convert, source, and docs. V5 steps are opt-in
+(`INCLUDE_V5` in the example, or `--v5`) because they need an open DELMIA
+CATProcess.
+
+Until that build is the daily path, run any subset:
+
+```powershell
+uv run python -m mbolp extract --kops "D:\path\to\DailyBundle"
+uv run python -m mbolp convert
+uv run python -m mbolp docs --template D:\path\to\brand.potx
+uv run python -m mbolp run --steps extract convert
+```
+
+PowerPoint docs use `config/MBOLP.potx` when that file is present. Override it with `--template`, the `TEMPLATE` constant in `examples/05_document_xmls.py`, or `PPTX_TEMPLATE` in `examples/build_mbolp.py`. `.potx` and `.pptx` templates both work.
 
 ## Requirements
 
@@ -60,7 +83,56 @@ uv sync
 The development lock resolves those packages from `../`. If you keep a checkout
 elsewhere, update `[tool.uv.sources]` in `pyproject.toml`.
 
-## Run
+PowerPoint output needs `python-pptx` (`uv sync` installs the docs extra).
+Without it, the docs step still writes `work/05_docs/xml_index.md`.
+
+## Work folder
+
+| Folder | Step | Content |
+| --- | --- | --- |
+| `work/kops/` | input | Optional copy of `.kop` files |
+| `work/01_UserTechs/` | 1 | Extracted KUKA UserTech XML, same tree as `KSS9-MercedesPackages/...` |
+| `work/02_SortedUserTechs/` | 1 | Flat `Kuka` / `MB` / `NoProcCode` / `NoDelivery` copy of those XML files |
+| `work/03_TechnologyXML/` | 2 | ERTC `Technology#*.xml` from `MasterConfig.json` (directory mode) |
+| `work/04_SortedTechnologyXML/` | 2 | Same Technology XML files, flat |
+| `work/05_docs/` | 5 | Markdown and PowerPoint summary (PROC, TK, ActionCommands, inline forms) |
+| `work/06_Source/` | source | Snapshot of MasterConfig, UserTech XML, and Technology XML |
+
+Do not commit DailyBundle KOPs or generated XML.
+
+## V5 catalog writer (`pyertcactions`)
+
+For each `Technology#*.xml` file:
+
+- one RobotTask named after the PROC code
+- one operation per `ActionCommand`, named exactly as the command `Name`
+  (including `#`)
+- one generic action with that same name as a child of the operation (the
+  Delay action itself is kept; no extra `DelayActivity` in front of it),
+  with string parameters
+  `ActionVersion=1.0`, `PROC=<process code>`, `OLPInfo` from the XML
+  (`OLPMoveAction` or `OLPAction`), and `ActionIcon` from the ERTC `icon`
+  attribute when it is set
+
+Motion commands (`OLPInfo=OLPMoveAction` or `ActionType=DoubleMoveMechanism`)
+also get a RobotMotion that targets a catalog tag in the document TagList.
+That tag is named after the process code and has a `PROC` attribute with
+the same value. Every RobotMotion is assigned tool and base number 1
+(`TOOL1` / `BASE1`). LIN actions (names such as `Key_LIN_SPOT`,
+`LIN_MB_CL_Process`, `WeldLIN`) also get MotionType LIN and a cartesian
+`m/s` motion profile.
+
+For each non-process UserTech XML (no ProcessCode in MasterConfig, and not
+`NoDelivery`):
+
+- one RobotTask named after the XML file stem (PROC is that stem)
+- one operation and generic action per teachable inline form
+  (`InlineForm` or `MotionInlineForm`; scope forms are skipped)
+- action names are `{Application.Key}.{teach-pendant Name}`
+- motion forms get a RobotMotion (`OLPMoveAction`); plain forms are Delay
+  (`OLPAction`)
+
+### Test a Technology folder in V5
 
 Edit the folder constant in `examples/create_actions.py`, start DELMIA with an
 open CATProcess, then:
@@ -84,7 +156,7 @@ the task. Set `EXISTING_TASK` in `examples/create_actions.py`, or pass
 uv run python -m pyertcactions --folder D:\path\to\Standard-Tech_KSS9 --existing-task delete-task
 ```
 
-## Library
+### Library
 
 ```python
 from pyertcactions import ExistingTaskAction, load_technology_files, actions_for_technology_xmls, create_actions
@@ -97,3 +169,12 @@ print(len(tasks), tasks[0].proc, len(tasks[0].operations))
 `create_actions(robot, tasks)` writes onto a robot you already have.
 Pass `existing_task=ExistingTaskAction.CLEAR_OPERATIONS` or
 `ExistingTaskAction.DELETE_TASK` to wipe a RobotTask that is already there.
+
+```python
+from mbolp import extract_usertech, convert_usertech_to_ertc, document_xmls, build
+
+extract_usertech(r"D:\path\to\DailyBundle")
+convert_usertech_to_ertc()
+document_xmls()
+build(kops=r"D:\path\to\DailyBundle")
+```

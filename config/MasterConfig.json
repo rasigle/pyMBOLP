@@ -1,0 +1,359 @@
+{
+    "IncludeUserXmlWithoutInlineCommands": false,
+    "UserTechs": [
+        {
+            "UserTech": "iiQKA.ServoGunExternalControl",
+            "ProcessCode": "212",
+            "ProcessShortCode": "SWP",
+            "Icon": "I_DNBIgpSpotWeld",
+            "TagGroupName": "Spotweld"
+        },
+        {
+            "UserTech": "iiQKA.ServoGunExternalControl",
+            "ProcessCode": "232",
+            "ProcessShortCode": "SWP",
+            "Icon": "I_DNBIgpSpotWeld",
+            "TagGroupName": "Arplas"
+        },
+        {
+            "UserTech": "MB_ServoGunAddOn",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "iiQKA.ServoGunBasic",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "iiQKA.ServoGunRoboSpin",
+            "ProcessCode": "212-A",
+            "ProcessShortCode": "SWP",
+            "Icon": "I_DNBIgpSpotWeld",
+            "TagGroupName": "SpotweldAluminium"
+        },
+        {
+            "UserTech": "MB_Gluing",
+            "ProcessCode": "K410",
+            "ProcessShortCode": "KLB",
+            "TagGroupName": "Gluing1K",
+            "NewTagGroup": true,
+            "AddTagName": true
+        },
+        {
+            "UserTech": "MB_Gluing",
+            "ProcessCode": "K450",
+            "ProcessShortCode": "KLB",
+            "TagGroupName": "Gluing2K",
+            "NewTagGroup": true,
+            "AddTagName": true
+        },
+        {
+            "UserTech": "MB_Gluing",
+            "ProcessCode": "K460",
+            "ProcessShortCode": "KLB",
+            "TagGroupName": "AssemblyGluing1K",
+            "NewTagGroup": true,
+            "AddTagName": true
+        },
+        {
+            "UserTech": "MB_Gluing",
+            "ProcessCode": "K470",
+            "ProcessShortCode": "KLB",
+            "TagGroupName": "AssemblyGluing2K",
+            "NewTagGroup": true,
+            "AddTagName": true
+        },
+        {
+            "UserTech": "MB_SelfPierceRiveting",
+            "ProcessCode": "S210",
+            "ProcessShortCode": "HSN",
+            "TagGroupName": "SolidPierceRiveting"
+        },
+        {
+            "UserTech": "MB_SelfPierceRiveting",
+            "ProcessCode": "S240",
+            "ProcessShortCode": "HSN",
+            "TagGroupName": "SolidPunchRiveting"
+        },
+        {
+            "UserTech": "MB_SelfPierceRiveting",
+            "ProcessCode": "S250",
+            "ProcessShortCode": "HSN",
+            "TagGroupName": "SelfPierceNut"
+        },
+        {
+            "UserTech": "MB_SelfPierceRiveting",
+            "ProcessCode": "S270",
+            "ProcessShortCode": "HSN",
+            "TagGroupName": "SelfPierceScrew"
+        },
+        {
+            "UserTech": "MB_Clinching",
+            "ProcessCode": "C110",
+            "ProcessShortCode": "CL",
+            "TagGroupName": "ClinchingWithoutCutting",
+            "InlineForms": {
+                "Init": {
+                    "Time": "0.2"
+                }
+            }
+        },
+        {
+            "UserTech": "MB_Clinching",
+            "ProcessCode": "C140",
+            "ProcessShortCode": "CL",
+            "TagGroupName": "ShearClinching"
+        },
+        {
+            "UserTech": "MB_Clinching",
+            "ProcessCode": "C170",
+            "ProcessShortCode": "CL",
+            "TagGroupName": "ClinchingWithPrehole"
+        },
+        {
+            "UserTech": "MB_ToolChange",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "MB_FlowDrillFastening",
+            "ProcessCode": "D110",
+            "ProcessShortCode": "SR",
+            "TagGroupName": "FlowdrillWithPrehole"
+        },
+        {
+            "UserTech": "MB_FlowDrillFastening",
+            "ProcessCode": "D140",
+            "ProcessShortCode": "SR",
+            "TagGroupName": "FlowdrillWithoutPrehole"
+        },
+        {
+            "UserTech": "MB_StudWelding",
+            "ProcessCode": "78",
+            "ProcessShortCode": "SWB",
+            "TagGroupName": "StudWelding"
+        },
+        {
+            "UserTech": "MB_Guidance2D",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "MB_GuidanceStacking",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "MB_PartPresent",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "MB_GripperControlAir",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "MB_BlindRivetingWeber",
+            "ProcessCode": "N310",
+            "ProcessShortCode": "SBM",
+            "TagGroupName": "BlindRivet"
+        },
+        {
+            "UserTech": "MB_AdjustingScrew",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "MB_GuidanceBestFit",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "MB_FormAndPierce",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "MB_LsrBasic",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "MB_LsrCleanTrumpf",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "MB_LsrPressureWheel",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "MB_LsrRemote",
+            "ProcessCode": "L524",
+            "ProcessShortCode": "",
+            "TagGroupName": "RobScan"
+        },
+        {
+            "UserTech": "MB_LsrRemote",
+            "ProcessCode": "L524-A",
+            "ProcessShortCode": "",
+            "TagGroupName": "RobScan Aluminium"
+        },
+        {
+            "UserTech": "MB_LsrRemote",
+            "ProcessCode": "L527",
+            "ProcessShortCode": "",
+            "TagGroupName": "ScanTec"
+        },
+        {
+            "UserTech": "MB_LsrRemote",
+            "ProcessCode": "L527-A",
+            "ProcessShortCode": "",
+            "TagGroupName": "ScanTec Aluminium"
+        },
+        {
+            "UserTech": "MB_LsrRemoteOCT",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "MB_LsrScanTec",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "MB_LsrTactile",
+            "ProcessCode": "L525",
+            "ProcessShortCode": "",
+            "TagGroupName": "LaserBrazing",
+            "NewTagGroup": true,
+            "AddTagName": true
+        },
+        {
+            "UserTech": "MB_LsrTactile",
+            "ProcessCode": "L525-A",
+            "ProcessShortCode": "",
+            "TagGroupName": "LaserBrazingAluminium",
+            "NewTagGroup": true,
+            "AddTagName": true
+        },
+        {
+            "UserTech": "MB_LsrTrumpfConnect",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "iiQKA.ArcTechAdvanced",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "iiQKA.ArcTechBasic",
+            "ProcessCode": "131",
+            "ProcessShortCode": "SWM",
+            "TagGroupName": "MIGWelding"
+        },
+        {
+            "UserTech": "iiQKA.ArcTechBasic",
+            "ProcessCode": "M138",
+            "ProcessShortCode": "",
+            "TagGroupName": "Brazing"
+        },
+        {
+            "UserTech": "iiQKA.StateControl",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "iiQKA.TouchSense",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "MB_ArcTechAddOn",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "MB_ArcTCPMeasure",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "MB_DoorSealRubber",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "MB_DynamicBuffer",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "MB_FlexGripper",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "MB_GapMeasurement",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "MB_GuidanceVMT",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "MB_HemmingRollerCheck",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "MB_InlineMeasurement",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "MB_QArcWelding",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "MB_QLsrTivis",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "MB_QLsrRobiScan",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        },
+        {
+            "UserTech": "MB_GunCheck",
+            "ProcessCode": "",
+            "ProcessShortCode": ""
+        }
+    ],
+    "SortedUserTechs": {
+        "KukaMatch": [
+            "iiQKA",
+            "iiQa"
+        ],
+        "MBMatch": [
+            "MB_"
+        ],
+        "NoDelivery": [
+            "MB_BaseProject",
+            "StateControl"
+        ],
+        "Aliases": {
+            "MB_SPRiveting": "MB_SelfPierceRiveting",
+            "MB_BlindRivetWeber": "MB_BlindRivetingWeber",
+            "MB_FlowDrillFasten": "MB_FlowDrillFastening"
+        }
+    }
+}

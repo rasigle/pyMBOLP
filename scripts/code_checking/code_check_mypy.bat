@@ -6,4 +6,4 @@ cd "%~dp0..\environment"
 call .\uv_sync_dev.bat
 
 echo Running mypy
-uv run mypy .\pyertcactions .\tests
+uv run mypy .\mbolp .\pyertcactions .\tests

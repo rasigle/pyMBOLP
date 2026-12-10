@@ -44,7 +44,9 @@ class TestMain:
             captured["kwargs"] = kwargs
             return SimpleNamespace(errors=[])
 
-        monkeypatch.setattr("pyertcactions.__main__.actions_for_technology_xmls", fake_run)
+        monkeypatch.setattr(
+            "pyertcactions.__main__.actions_for_technology_xmls", fake_run
+        )
         assert (
             main(
                 [

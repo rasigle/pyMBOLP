@@ -7,6 +7,14 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
+from pykuka.usertech import TechPackageError, TechPackageLoader
+from pykuka.usertech.model import (
+    Application,
+    InlineForm,
+    MotionInlineForm,
+    ScopeInlineForm,
+    TechPackage,
+)
 from pymercedes.mb_olp.ertc_proc_xml import (
     ActionCommand,
     ErtcTechnologyConfig,
@@ -89,6 +97,100 @@ def plan_config(config: ErtcTechnologyConfig) -> PlannedTask:
         display_name=config.display_name,
         source_path=config.source_path,
         operations=tuple(operations),
+    )
+
+
+def plan_usertech_xml(path: Path | str) -> PlannedTask | None:
+    """Map one KUKA UserTech XML file to a RobotTask of inline-form actions.
+
+    One operation and generic action per teachable inline form
+    (``InlineForm`` or ``MotionInlineForm``). Scope forms are skipped.
+    """
+    xml = Path(path)
+    loader = TechPackageLoader()
+    if not loader.is_tech_package(xml):
+        return None
+    try:
+        package = loader.load_file(xml)
+    except (TechPackageError, OSError, ValueError):
+        return None
+    return plan_usertech_package(package, source_path=xml)
+
+
+def plan_usertech_package(
+    package: TechPackage, *, source_path: Path | None = None
+) -> PlannedTask | None:
+    """Map a loaded UserTech package to a V5 task."""
+    source = source_path or package.source_path
+    used_names: set[str] = set()
+    operations: list[PlannedOperation] = []
+    proc = (source.stem if source is not None else package.name).strip() or "UserTech"
+    for app in package.applications:
+        for form in app.inline_forms:
+            if isinstance(form, ScopeInlineForm):
+                continue
+            if isinstance(form, (InlineForm, MotionInlineForm)):
+                operations.append(plan_inline_form(form, app, proc, used_names))
+    if not operations:
+        return None
+    return PlannedTask(
+        name=v5_name(proc, fallback="T"),
+        proc=proc,
+        display_name=package.name or proc,
+        source_path=source,
+        operations=tuple(operations),
+    )
+
+
+def plan_inline_form(
+    form: InlineForm | MotionInlineForm,
+    app: Application,
+    proc: str,
+    used_operation_names: set[str],
+) -> PlannedOperation:
+    """Map one UserTech inline form to an operation plus generic-action spec."""
+    move = isinstance(form, MotionInlineForm)
+    teach = _teach_name(form)
+    command_name = exact_name(
+        f"{app.key}.{teach}" if app.key else teach,
+        fallback="Action",
+    )
+    operation_name = unique_name(
+        (command_name,),
+        used_operation_names,
+        fallback=command_name,
+    )
+    icon = (form.inline_form_icon or "").strip()
+    action = PlannedAction(
+        name=command_name,
+        action_type=DEFAULT_MOVE_ACTION_TYPE if move else DEFAULT_DELAY_ACTION_TYPE,
+        proc=proc,
+        olp_info=DEFAULT_MOVE_OLP_INFO if move else DEFAULT_OLP_INFO,
+        action_version=ACTION_VERSION,
+        action_icon=icon,
+        before_reference=False,
+    )
+    return PlannedOperation(
+        name=operation_name,
+        action=action,
+        needs_robot_motion=move,
+        is_lin_motion=move and _form_is_lin(form),
+    )
+
+
+def _teach_name(form: InlineForm | MotionInlineForm) -> str:
+    if isinstance(form, MotionInlineForm):
+        return (form.display_name or form.key or "").strip() or form.key
+    return (form.name or form.key or "").strip() or form.key
+
+
+def _form_is_lin(form: InlineForm | MotionInlineForm) -> bool:
+    if not isinstance(form, MotionInlineForm):
+        return False
+    tokens = [form.default_motion_type or "", form.key, form.display_name or ""]
+    tokens.extend(motion.motion_type or "" for motion in form.motions)
+    return any(
+        is_lin_action_name(token) or token.casefold() == "lin" for token in tokens
     )
 
 

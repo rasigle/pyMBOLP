@@ -6,7 +6,12 @@ from typing import Any
 
 import pytest
 
-from pyertcactions.catalog import load_technology_files, actions_for_technology_xmls, create_actions
+from pyertcactions.catalog import (
+    actions_for_planned_tasks,
+    actions_for_technology_xmls,
+    create_actions,
+    load_technology_files,
+)
 from pyertcactions.plan import PlannedAction, PlannedOperation, PlannedTask
 
 GLUE_XML = """\
@@ -177,3 +182,37 @@ class TestWriteAndRun:
     def test_run_catalog_empty_folder(self, tmp_path: Path) -> None:
         with pytest.raises(RuntimeError, match="No ERTC technology files"):
             actions_for_technology_xmls(tmp_path)
+
+    def test_planned_tasks_empty_raises(self) -> None:
+        with pytest.raises(RuntimeError, match="No planned V5 tasks"):
+            actions_for_planned_tasks(())
+
+    def test_planned_tasks_writes(self, monkeypatch: Any) -> None:
+        captured: dict[str, Any] = {}
+        robot = SimpleNamespace(name="R1")
+        monkeypatch.setattr("pyertcactions.catalog.try_attach", lambda: object())
+        monkeypatch.setattr(
+            "pyertcactions.catalog.select_robot", lambda _session: robot
+        )
+
+        def fake_write(_robot: Any, tasks: Any, **kwargs: Any) -> SimpleNamespace:
+            captured["tasks"] = tasks
+            captured["existing_task"] = kwargs.get("existing_task")
+            return SimpleNamespace(
+                tasks=len(tasks), operations=1, actions=1, motions=0, errors=[]
+            )
+
+        monkeypatch.setattr("pyertcactions.catalog.create_actions", fake_write)
+        plan = (
+            PlannedTask(
+                name="MB_ToolChange",
+                proc="MB_ToolChange",
+                display_name="Demo",
+                source_path=None,
+                operations=(),
+            ),
+        )
+        result = actions_for_planned_tasks(plan, existing_task="delete-task")
+        assert captured["tasks"] is plan
+        assert captured["existing_task"] == "delete-task"
+        assert result.tasks == 1

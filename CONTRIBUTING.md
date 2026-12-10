@@ -20,8 +20,8 @@ uv sync
 
 ```powershell
 uv run ruff check .
-uv run mypy pyertcactions
-uv run pytest --cov=pyertcactions --cov-report=term-missing
+uv run mypy mbolp pyertcactions
+uv run pytest --cov=mbolp --cov=pyertcactions --cov-report=term-missing
 uv run python -m build
 ```
 

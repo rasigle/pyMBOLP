@@ -13,13 +13,15 @@ from pyertcactions.apply import (
     ExistingTaskAction,
     V5ActionCatalogWriter,
 )
-from pyertcactions.plan import PlannedTask, tech_xmls_from_directory, summarize
+from pyertcactions.plan import PlannedTask, summarize, tech_xmls_from_directory
 from pyertcactions.select import select_robot
 
 logger = logging.getLogger(__name__)
 
 
-def load_technology_files(folder: Path | str, *, recursive: bool = True) -> tuple[PlannedTask, ...]:
+def load_technology_files(
+    folder: Path | str, *, recursive: bool = True
+) -> tuple[PlannedTask, ...]:
     """Load ``Technology#*.xml`` files from ``folder`` into a creation plan."""
     path = Path(folder)
     if not path.is_dir():
@@ -57,6 +59,27 @@ def create_actions(
     return result
 
 
+def actions_for_planned_tasks(
+    tasks: tuple[PlannedTask, ...] | list[PlannedTask],
+    *,
+    existing_task: ExistingTaskAction | str = ExistingTaskAction.KEEP,
+) -> ApplyResult:
+    """Attach to V5, select a robot, and create the planned action catalog."""
+    planned = tuple(tasks)
+    if not planned:
+        raise RuntimeError("No planned V5 tasks to create.")
+
+    session = try_attach()
+    if session is None:
+        raise RuntimeError("Start DELMIA V5 with an open CATProcess first.")
+
+    robot = select_robot(session)
+    if robot is None:
+        raise RuntimeError("No robot selected.")
+
+    return create_actions(robot, planned, session=session, existing_task=existing_task)
+
+
 def actions_for_technology_xmls(
     folder: Path | str,
     *,
@@ -71,13 +94,4 @@ def actions_for_technology_xmls(
     tasks = load_technology_files(folder, recursive=recursive)
     if not tasks:
         raise RuntimeError(f"No ERTC technology files found in {folder}.")
-
-    session = try_attach()
-    if session is None:
-        raise RuntimeError("Start DELMIA V5 with an open CATProcess first.")
-
-    robot = select_robot(session)
-    if robot is None:
-        raise RuntimeError("No robot selected.")
-
-    return create_actions(robot, tasks, session=session, existing_task=existing_task)
+    return actions_for_planned_tasks(tasks, existing_task=existing_task)

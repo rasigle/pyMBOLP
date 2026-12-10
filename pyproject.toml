@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pyertcactions"
-description = "Create DELMIA V5 robot actions from ERTC Technology#*.xml files."
+description = "MBOLP: build a Mercedes-Benz OLP package from KUKA .kop files to V5 actions."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
@@ -17,6 +17,8 @@ keywords = [
     "v5",
     "ertc",
     "olp",
+    "mbolp",
+    "kuka",
     "robotics",
     "mercedes-benz",
 ]
@@ -36,6 +38,7 @@ dynamic = ["version"]
 dependencies = [
     "pyv5robotlib @ git+https://github.com/rasigle/pyV5RobotLib.git",
     "pymercedes @ git+https://github.com/rasigle/pyMercedes.git",
+    "pykuka @ git+https://github.com/rasigle/pyKuka.git",
 ]
 
 [project.urls]
@@ -49,13 +52,17 @@ test = [
     "pytest>=9.1.1",
     "pytest-cov>=6.0",
 ]
+docs = [
+    "python-pptx>=1.0",
+]
 
 [project.scripts]
+mbolp = "mbolp.__main__:main"
 pyertcactions = "pyertcactions.__main__:main"
 
 [dependency-groups]
 dev = [
-    "pyertcactions[test]",
+    "pyertcactions[test,docs]",
     "build",
     "mypy>=2.4.0",
     "black>=26.10.1",
@@ -66,9 +73,10 @@ dev = [
 version = { attr = "pyertcactions.version.__version__" }
 
 [tool.setuptools.packages.find]
-include = ["pyertcactions*"]
+include = ["mbolp*", "pyertcactions*"]
 
 [tool.setuptools.package-data]
+mbolp = ["py.typed"]
 pyertcactions = ["py.typed"]
 
 [tool.uv]
@@ -88,7 +96,7 @@ pythonpath = ["."]
 
 [tool.coverage.run]
 branch = true
-source = ["pyertcactions"]
+source = ["mbolp", "pyertcactions"]
 
 [tool.coverage.report]
 show_missing = true
@@ -101,7 +109,7 @@ target-version = ["py311"]
 [tool.ruff]
 target-version = "py311"
 line-length = 88
-src = ["pyertcactions", "tests"]
+src = ["mbolp", "pyertcactions", "tests"]
 
 [tool.ruff.lint]
 select = [
@@ -117,7 +125,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["pyertcactions"]
+known-first-party = ["mbolp", "pyertcactions"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "N802", "PLW0108"]
