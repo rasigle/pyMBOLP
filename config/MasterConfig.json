@@ -10,9 +10,14 @@
         "TechnologyConversion": {
             "RequireProcessCode": true,
             "KfdxFolder": "",
-            "DefaultPointGap": "10",
+            "CGRFolder": "",
             "DefaultIcon": "I_GbfPCA_ADH",
-            "DefaultUdfType": "DCMWld_CAR_Point"
+            "Point": {
+                "UdfType": "DCMWld_CAR_Point"
+            },
+            "Curve": {
+                "PointGap": "10"
+            }
         },
         "DefaultFolders": {
             "UserTechs": "work/01_UserTechs",
@@ -97,12 +102,7 @@
         },
         {
             "UserTech": "MB_Clinching",
-            "ProcessCode": "C110",
-            "InlineForms": {
-                "Init": {
-                    "Time": "0.2"
-                }
-            }
+            "ProcessCode": "C110"
         },
         {
             "UserTech": "MB_Clinching",
@@ -296,27 +296,19 @@
         },
         {
             "ProcessCode": "K410",
-            "TagGroupName": "Gluing1K",
-            "NewTagGroup": true,
-            "AddTagName": true
+            "TagGroupName": "Gluing1K"
         },
         {
             "ProcessCode": "K450",
-            "TagGroupName": "Gluing2K",
-            "NewTagGroup": true,
-            "AddTagName": true
+            "TagGroupName": "Gluing2K"
         },
         {
             "ProcessCode": "K460",
-            "TagGroupName": "AssemblyGluing1K",
-            "NewTagGroup": true,
-            "AddTagName": true
+            "TagGroupName": "AssemblyGluing1K"
         },
         {
             "ProcessCode": "K470",
-            "TagGroupName": "AssemblyGluing2K",
-            "NewTagGroup": true,
-            "AddTagName": true
+            "TagGroupName": "AssemblyGluing2K"
         },
         {
             "ProcessCode": "S210",
@@ -348,11 +340,13 @@
         },
         {
             "ProcessCode": "D110",
-            "TagGroupName": "FlowdrillWithPrehole"
+            "TagGroupName": "FlowdrillWithPrehole",
+            "Color": [196, 98, 0]
         },
         {
             "ProcessCode": "D140",
-            "TagGroupName": "FlowdrillWithoutPrehole"
+            "TagGroupName": "FlowdrillWithoutPrehole",
+            "Color": [255, 128, 0]
         },
         {
             "ProcessCode": "78",
@@ -380,15 +374,11 @@
         },
         {
             "ProcessCode": "L525",
-            "TagGroupName": "LaserBrazing",
-            "NewTagGroup": true,
-            "AddTagName": true
+            "TagGroupName": "LaserBrazing"
         },
         {
             "ProcessCode": "L525-A",
-            "TagGroupName": "LaserBrazingAluminium",
-            "NewTagGroup": true,
-            "AddTagName": true
+            "TagGroupName": "LaserBrazingAluminium"
         },
         {
             "ProcessCode": "131",
@@ -396,85 +386,387 @@
         },
         {
             "ProcessCode": "M138",
-            "TagGroupName": "Brazing"
+            "TagGroupName": "MIGBrazing"
         }
     ],
     "ProcessTechnologyCodeMapping": [
         {
             "ProcessCode": "212",
-            "TechnologyCode": "SWP"
+            "TechnologyCode": "SWP",
+            "Kind": "Point",
+            "InlineForms": {
+                "Key_PTP_SPOT": {
+                    "Tool_PrePostOpenDistance": "-15;-15",
+                    "Process": null,
+                    "Direction": null
+                },
+                "Key_LIN_SPOT": {
+                    "InlineForm": "Key_PTP_SPOT",
+                    "Tool_PrePostOpenDistance": "-15;-15",
+                    "Process": null,
+                    "Direction": null
+                },
+                "KEY_PTP_DRESS": {
+                    "Tool_PrePostOpenDistance": "-15;-15",
+                    "Direction": null
+                }
+            }
         },
         {
             "ProcessCode": "232",
-            "TechnologyCode": "SWP"
+            "TechnologyCode": "SWP",
+            "Kind": "Point"
         },
         {
             "ProcessCode": "212-A",
-            "TechnologyCode": "SWP"
+            "TechnologyCode": "SWP",
+            "Kind": "Point",
+            "InlineForms": {
+                "Key_LIN_SPOT_RS": {
+                    "Tool_PrePostOpenDistance": "-15;-15"
+                },
+                "Key_PTP_SPOT_RS": {
+                    "Tool_PrePostOpenDistance": "-15;-15"
+                }
+            }
         },
         {
             "ProcessCode": "K410",
-            "TechnologyCode": "KLB"
+            "TechnologyCode": "KLB",
+            "Kind": "Curve",
+            "DelayIcon": true,
+            "InlineForms": {
+                "GlueInit": {
+                    "TaskPosition": "Begin",
+                    "TagIdent": null
+                },
+                "GlueErrorStop": {
+                    "TaskPosition": "End",
+                    "TagIdent": null
+                },
+                "GlueOn": {
+                    "ActionType": "Trace",
+                    "TagIdent": "_S",
+                    "RelPosition": "1",
+                    "Direction": "After",
+                    "Params": {
+                        "Seam No.": "V5PointNumber"
+                    }
+                },
+                "GlueOff": {
+                    "ActionType": "Trace",
+                    "TagIdent": "_E",
+                    "RelPosition": "2",
+                    "Direction": "Before"
+                }
+            }
         },
         {
             "ProcessCode": "K450",
-            "TechnologyCode": "KLB"
+            "TechnologyCode": "KLB",
+            "Kind": "Curve",
+            "DelayIcon": true,
+            "InlineForms": {
+                "GlueInit": {
+                    "TaskPosition": "Begin",
+                    "TagIdent": null
+                },
+                "GlueErrorStop": {
+                    "TaskPosition": "End",
+                    "TagIdent": null
+                },
+                "GlueOn": {
+                    "ActionType": "Trace",
+                    "TagIdent": "_S",
+                    "RelPosition": "1",
+                    "Direction": "After",
+                    "Params": {
+                        "Seam No.": "V5PointNumber"
+                    }
+                },
+                "GlueOff": {
+                    "ActionType": "Trace",
+                    "TagIdent": "_E",
+                    "RelPosition": "2",
+                    "Direction": "Before"
+                }
+            }
         },
         {
             "ProcessCode": "K460",
-            "TechnologyCode": "KLB"
+            "TechnologyCode": "KLB",
+            "Kind": "Curve",
+            "DelayIcon": true,
+            "InlineForms": {
+                "GlueInit": {
+                    "TaskPosition": "Begin",
+                    "TagIdent": null
+                },
+                "GlueErrorStop": {
+                    "TaskPosition": "End",
+                    "TagIdent": null
+                },
+                "GlueOn": {
+                    "ActionType": "Trace",
+                    "TagIdent": "_S",
+                    "RelPosition": "1",
+                    "Direction": "After",
+                    "Params": {
+                        "Seam No.": "V5PointNumber"
+                    }
+                },
+                "GlueOff": {
+                    "ActionType": "Trace",
+                    "TagIdent": "_E",
+                    "RelPosition": "2",
+                    "Direction": "Before"
+                }
+            }
         },
         {
             "ProcessCode": "K470",
-            "TechnologyCode": "KLB"
+            "TechnologyCode": "KLB",
+            "Kind": "Curve",
+            "DelayIcon": true,
+            "InlineForms": {
+                "GlueInit": {
+                    "TaskPosition": "Begin",
+                    "TagIdent": null
+                },
+                "GlueErrorStop": {
+                    "TaskPosition": "End",
+                    "TagIdent": null
+                },
+                "GlueOn": {
+                    "ActionType": "Trace",
+                    "TagIdent": "_S",
+                    "RelPosition": "1",
+                    "Direction": "After",
+                    "Params": {
+                        "Seam No.": "V5PointNumber"
+                    }
+                },
+                "GlueOff": {
+                    "ActionType": "Trace",
+                    "TagIdent": "_E",
+                    "RelPosition": "2",
+                    "Direction": "Before"
+                }
+            }
         },
         {
             "ProcessCode": "S210",
-            "TechnologyCode": "HSN"
+            "TechnologyCode": "HSN",
+            "Kind": "Point",
+            "Geo": {
+                "File": "*.cgr",
+                "MATERIAL": "*"
+            },
+            "AdditionalTag": "Mechanic",
+            "TagCopy": true
         },
         {
             "ProcessCode": "S240",
-            "TechnologyCode": "HSN"
+            "TechnologyCode": "HSN",
+            "Kind": "Point"
         },
         {
             "ProcessCode": "S250",
-            "TechnologyCode": "HSN"
+            "TechnologyCode": "HSN",
+            "Kind": "Point",
+            "Geo": "S240\\S250Point.cgr"
         },
         {
             "ProcessCode": "S270",
-            "TechnologyCode": "HSN"
+            "TechnologyCode": "HSN",
+            "Kind": "Point"
         },
         {
             "ProcessCode": "C110",
-            "TechnologyCode": "CL"
+            "TechnologyCode": "CL",
+            "Kind": "Point",
+            "InlineForms": {
+                "Init": {
+                    "Time": "0.2"
+                }
+            }
         },
         {
             "ProcessCode": "C140",
-            "TechnologyCode": "CL"
+            "TechnologyCode": "CL",
+            "Kind": "Point",
+            "InlineForms": {
+                "Init": {
+                    "Time": "0.2"
+                }
+            }
         },
         {
             "ProcessCode": "C170",
-            "TechnologyCode": "CL"
+            "TechnologyCode": "CL",
+            "Kind": "Point",
+            "InlineForms": {
+                "Init": {
+                    "Time": "0.2"
+                }
+            }
         },
         {
             "ProcessCode": "D110",
-            "TechnologyCode": "SR"
+            "TechnologyCode": "SR",
+            "Kind": "Point",
+            "Geo": {
+                "File": "*.cgr",
+                "Material": "*"
+            }
         },
         {
             "ProcessCode": "D140",
-            "TechnologyCode": "SR"
+            "TechnologyCode": "SR",
+            "Kind": "Point",
+            "Geo": {
+                "File": "*.cgr",
+                "MATERIAL": "*"
+            }
         },
         {
             "ProcessCode": "78",
-            "TechnologyCode": "SWB"
+            "TechnologyCode": "SWB",
+            "Kind": "Point",
+            "Geo": "empty"
         },
         {
             "ProcessCode": "N310",
-            "TechnologyCode": "SBM"
+            "TechnologyCode": "SBM",
+            "Kind": "Point"
+        },
+        {
+            "ProcessCode": "L524",
+            "TechnologyCode": "LAS",
+            "Kind": "Point",
+            "Geo": {
+                "File": "*.cgr",
+                "Pattern": "*"
+            }
+        },
+        {
+            "ProcessCode": "L524-A",
+            "TechnologyCode": "LAS",
+            "Kind": "Point",
+            "Geo": {
+                "File": "*.cgr",
+                "Pattern": "*"
+            }
+        },
+        {
+            "ProcessCode": "L525",
+            "TechnologyCode": "LAS",
+            "Kind": "Curve",
+            "CommandKind": "Point"
+        },
+        {
+            "ProcessCode": "L525-A",
+            "TechnologyCode": "LAS",
+            "Kind": "Curve",
+            "CommandKind": "Point"
+        },
+        {
+            "ProcessCode": "L527",
+            "TechnologyCode": "LAS",
+            "Kind": "Point",
+            "Geo": "empty"
+        },
+        {
+            "ProcessCode": "L527-A",
+            "TechnologyCode": "LAS",
+            "Kind": "Point",
+            "Geo": false
         },
         {
             "ProcessCode": "131",
-            "TechnologyCode": "SWM"
+            "TechnologyCode": "SWM",
+            "Kind": "Curve",
+            "Geo": "none",
+            "InlineForms": {
+                "ArcSeamStatement#keyIlfTyp_ArcOnPTP": {
+                    "Time": "1.0",
+                    "OLPInfo": "OLPMoveAction",
+                    "Direction": "After"
+                },
+                "ArcSeamStatement#keyIlfTyp_ArcOnLIN": {
+                    "Time": "1.0",
+                    "OLPInfo": "OLPMoveAction",
+                    "Direction": "After"
+                },
+                "ArcSeamStatement#keyIlfTyp_ArcMoveLIN": {
+                    "Time": "1.5",
+                    "OLPInfo": "OLPMoveAction",
+                    "Direction": "After",
+                    "RelPosition": "1",
+                    "TagIdent": "_E"
+                },
+                "ArcSeamStatement#keyIlfTyp_ArcOffLIN": {
+                    "OLPInfo": "OLPMoveAction",
+                    "Direction": "After",
+                    "RelPosition": "1"
+                },
+                "ArcSwitch": {
+                    "Direction": "After"
+                },
+                "ServicePosition": {
+                    "Direction": "After"
+                },
+                "ArcTcpCheck": {
+                    "TaskPosition": "Begin",
+                    "Position": "1",
+                    "Direction": "After",
+                    "TagIdent": null,
+                    "RelPosition": null
+                }
+            }
+        },
+        {
+            "ProcessCode": "M138",
+            "TechnologyCode": "SWW",
+            "Kind": "Curve",
+            "Geo": "none",
+            "InlineForms": {
+                "ArcSeamStatement#keyIlfTyp_ArcOnPTP": {
+                    "Time": "1.0",
+                    "OLPInfo": "OLPMoveAction",
+                    "Direction": "After"
+                },
+                "ArcSeamStatement#keyIlfTyp_ArcOnLIN": {
+                    "Time": "1.0",
+                    "OLPInfo": "OLPMoveAction",
+                    "Direction": "After"
+                },
+                "ArcSeamStatement#keyIlfTyp_ArcMoveLIN": {
+                    "Time": "1.5",
+                    "OLPInfo": "OLPMoveAction",
+                    "Direction": "After",
+                    "RelPosition": "1",
+                    "TagIdent": "_E"
+                },
+                "ArcSeamStatement#keyIlfTyp_ArcOffLIN": {
+                    "OLPInfo": "OLPMoveAction",
+                    "Direction": "After",
+                    "RelPosition": "1"
+                },
+                "ArcSwitch": {
+                    "Direction": "After"
+                },
+                "ServicePosition": {
+                    "Direction": "After"
+                },
+                "ArcTcpCheck": {
+                    "TaskPosition": "Begin",
+                    "Position": "1",
+                    "Direction": "After",
+                    "TagIdent": null,
+                    "RelPosition": null
+                }
+            }
         }
     ],
     "KukaUserTechSorting": {

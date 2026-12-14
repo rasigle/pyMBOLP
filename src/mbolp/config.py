@@ -58,10 +58,17 @@ PipelineOptions = KopExtractionSettings
 
 @dataclass(frozen=True, slots=True)
 class ConversionSettings:
-    """MasterConfig ``Settings.TechnologyConversion`` knobs."""
+    """MasterConfig ``Settings.TechnologyConversion`` knobs.
+
+    ``default_udf_type`` comes from ``Point.UdfType`` (fallback
+    ``DefaultUdfType``). ``default_point_gap`` comes from ``Curve.PointGap``
+    (fallback ``DefaultPointGap``). ``cgr_folder`` is the directory GeoFile
+    paths are resolved against (``CGRFolder``, fallback ``Pathtofasteners``).
+    """
 
     require_process_code: bool = True
     kfdx_folder: str | None = None
+    cgr_folder: str | None = None
     default_point_gap: str = DEFAULT_POINT_GAP
     default_icon: str | None = DEFAULT_ICON
     default_udf_type: str = DEFAULT_UDF_TYPE
@@ -165,6 +172,22 @@ def load_settings(path: Path | str | None = None) -> Settings:
         _first_mapping_value(conversion, "DefaultIcon", "default_icon"),
         defaults.technology_conversion.default_icon,
     )
+    point = _mapping_child(conversion, "Point", "point")
+    curve = _mapping_child(conversion, "Curve", "curve")
+    udf = _optional_str(_first_mapping_value(point, "UdfType", "udf_type"))
+    if udf is None:
+        udf = _string_value(
+            _first_mapping_value(conversion, "DefaultUdfType", "default_udf_type"),
+            defaults.technology_conversion.default_udf_type,
+        )
+    gap = _optional_str(
+        _first_mapping_value(curve, "PointGap", "point_gap", "DefaultPointGap")
+    )
+    if gap is None:
+        gap = _string_value(
+            _first_mapping_value(conversion, "DefaultPointGap", "default_point_gap"),
+            defaults.technology_conversion.default_point_gap,
+        )
     return Settings(
         kop_extraction=KopExtractionSettings(
             include_user_xml_without_inline_commands=_as_bool(include_xml, False),
@@ -179,21 +202,23 @@ def load_settings(path: Path | str | None = None) -> Settings:
             kfdx_folder=_optional_str(
                 _first_mapping_value(conversion, "KfdxFolder", "kfdx_folder")
             ),
-            default_point_gap=_string_value(
+            cgr_folder=_optional_str(
                 _first_mapping_value(
-                    conversion, "DefaultPointGap", "default_point_gap"
-                ),
-                defaults.technology_conversion.default_point_gap,
+                    conversion,
+                    "CGRFolder",
+                    "CgrFolder",
+                    "cgr_folder",
+                    "PathToFasteners",
+                    "Pathtofasteners",
+                )
             ),
+            default_point_gap=gap,
             default_icon=(
                 icon
                 if icon is not None
                 else defaults.technology_conversion.default_icon
             ),
-            default_udf_type=_string_value(
-                _first_mapping_value(conversion, "DefaultUdfType", "default_udf_type"),
-                defaults.technology_conversion.default_udf_type,
-            ),
+            default_udf_type=udf,
         ),
         build=BuildSettings(
             steps=_string_tuple(
@@ -404,6 +429,14 @@ def ensure_layout_dirs(layout: Layout, *names: str) -> None:
         path = getattr(layout, name)
         if isinstance(path, Path):
             path.mkdir(parents=True, exist_ok=True)
+
+
+def _mapping_child(source: Mapping[str, object], *keys: str) -> Mapping[str, object]:
+    for key in keys:
+        value = source.get(key)
+        if isinstance(value, Mapping):
+            return value
+    return {}
 
 
 def _first_mapping_value(source: Mapping[str, object], *keys: str) -> object:

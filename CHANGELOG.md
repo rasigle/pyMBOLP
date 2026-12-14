@@ -32,14 +32,27 @@ All notable changes to pyertcactions are recorded here.
   is the required KOP input (was `Kops`). `MBOLPTargetPath` is the
   assembled MBOLP package (was `DefaultFolders.Source` / `work/06_Source`).
 - `config/MasterConfig.json` splits UserTech rows into
-  `KukaUserTechProcessMapping`, `ProcessCodeTagGroupMapping` (ProcessCode, TagGroupName,
-  NewTagGroup, AddTagName), and `ProcessTechnologyCodeMapping` (ProcessCode,
-  TechnologyCode). `IncludeUserXmlWithoutInlineCommands` lives in
-  `Settings.KopExtraction`. Convert reads `Settings.TechnologyConversion`
-  (RequireProcessCode, KfdxFolder, DefaultPointGap, DefaultIcon,
-  DefaultUdfType) and uses `NewTagGroup` / `AddTagName` from
-  `ProcessCodeTagGroupMapping`. Sort rules live in `KukaUserTechSorting`.
-  `python -m mbolp build` runs `Settings`.
+  `KukaUserTechProcessMapping`, `ProcessCodeTagGroupMapping` (ProcessCode,
+  TagGroupName, optional Color), and `ProcessTechnologyCodeMapping`
+  (ProcessCode, TechnologyCode, Kind Point/Curve, optional CommandKind,
+  DelayIcon, InlineForms, Geo / AdditionalTag / TagCopy). `Kind` drives
+  tag-group flags, Curve PointGap, default VEGEO, and ActionCommand
+  layout unless `CommandKind` is set. `Settings.KopExtraction` holds
+  `IncludeUserXmlWithoutInlineCommands`. Convert reads
+  `Settings.TechnologyConversion` (RequireProcessCode, KfdxFolder,
+  CGRFolder, DefaultIcon, `Point.UdfType`, `Curve.PointGap`). Sort rules live in
+  `KukaUserTechSorting`. `python -m mbolp build` runs `Settings`.
+- Standard-Tech_KSS9 GeoConfiguration and AdditionalTagConfiguration are
+  reproduced from Kind defaults plus compact Geo overrides (`empty`,
+  `none`, `false`, a CGR path, or File + Material/MATERIAL/Pattern).
+  Identity RelTransformation is written on file geos and omitted from JSON.
+  `CGRFolder` is the fastener lookup root; convert checks each GeoFile
+  (including `*.cgr` wildcards) against it. LAS infers Robscan extra tags;
+  S210 uses Mechanic + TagCopy. ActionCommand specials live on the
+  ProcessTechnology row: `CommandKind` (L525 Point commands on a Curve
+  process), `DelayIcon` (glue delay icons), and `InlineForms` (212
+  Tool_PrePostOpenDistance and InlineForm rewrite, clinch Init Time 0.2,
+  glue GlueOn/GlueErrorStop, MIG times). JSON `null` clears a field.
 - Docs summary slides: "KUKA UserTech packages with process mapping" and
   "KUKA UserTech packages without process mapping". Process columns are
   Process Code, Tech code, Taggroup name, and Technology file. Non-process

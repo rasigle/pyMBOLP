@@ -249,6 +249,7 @@ class TestMasterConfig:
         assert settings.default_point_gap == "10"
         assert settings.default_icon == "I_GbfPCA_ADH"
         assert settings.default_udf_type == "DCMWld_CAR_Point"
+        assert settings.cgr_folder is None
 
     def test_conversion_settings_read_section(self, tmp_path: Path) -> None:
         config = tmp_path / "MasterConfig.json"
@@ -274,6 +275,47 @@ class TestMasterConfig:
         assert settings.default_point_gap == "5"
         assert settings.default_icon == "I_Custom"
         assert settings.default_udf_type == "CUSTOM_UDF"
+
+    def test_conversion_settings_read_point_and_curve(self, tmp_path: Path) -> None:
+        config = tmp_path / "MasterConfig.json"
+        config.write_text(
+            json.dumps(
+                {
+                    "Settings": {
+                        "TechnologyConversion": {
+                            "Point": {"UdfType": "POINT_UDF"},
+                            "Curve": {"PointGap": "12"},
+                        }
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        settings = load_conversion_settings(config)
+        assert settings.default_udf_type == "POINT_UDF"
+        assert settings.default_point_gap == "12"
+
+    def test_conversion_settings_read_cgr_folder(self, tmp_path: Path) -> None:
+        config = tmp_path / "MasterConfig.json"
+        config.write_text(
+            json.dumps(
+                {
+                    "Settings": {
+                        "TechnologyConversion": {
+                            "CGRFolder": "config/fastener",
+                        }
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        settings = load_conversion_settings(config)
+        assert settings.cgr_folder == "config/fastener"
+        config.write_text(
+            json.dumps({"ConversionSettings": {"Pathtofasteners": "fastener"}}),
+            encoding="utf-8",
+        )
+        assert load_conversion_settings(config).cgr_folder == "fastener"
 
     def test_settings_load_from_master_config(self) -> None:
         settings = load_settings()
@@ -342,12 +384,59 @@ class TestMasterConfig:
         glue = next(row for row in maps.rows if row.procs == ["K410"])
         assert glue.tk == "KLB"
         assert glue.tag_group_name == "Gluing1K"
-        assert glue.new_tag_group is True
-        assert glue.add_tag_name is True
+        assert glue.kind == "curve"
+        assert glue.delay_icon is True
+        assert glue.command_overrides["glueerrorstop"].fields["task_position"] == "End"
+        assert glue.command_overrides["glueinit"].fields["tag_ident"] is None
+        glue_on = glue.command_overrides["glueon"]
+        assert glue_on.fields["action_type"] == "Trace"
+        assert glue_on.params is not None
+        assert glue_on.params[0].name == "Seam No."
+        c110 = next(row for row in clinch if row.procs == ["C110"])
+        c140 = next(row for row in clinch if row.procs == ["C140"])
+        assert c110.command_overrides["init"].fields["time"] == "0.2"
+        assert c140.command_overrides["init"].fields["time"] == "0.2"
+        laser = next(row for row in maps.rows if row.procs == ["L525"])
+        assert laser.kind == "curve"
+        assert laser.command_kind == "point"
+        spot = next(row for row in maps.rows if row.procs == ["212"])
+        lin = spot.command_overrides["key_lin_spot"]
+        assert lin.fields["inline_form"] == "Key_PTP_SPOT"
+        assert lin.fields["process"] is None
+        assert lin.fields["tool_pre_post_open_distance"] == "-15;-15"
+        spot232 = next(row for row in maps.rows if row.procs == ["232"])
+        assert spot232.command_overrides == {}
         assert maps.icon_map["iiQKA.ServoGunExternalControl"] == "I_DNBIgpSpotWeld"
         lsr = next(row for row in maps.rows if row.procs == ["L524"])
-        assert lsr.tk is None
+        assert lsr.tk == "LAS"
+        assert lsr.kind == "point"
         assert lsr.tag_group_name == "RobScan"
+        flow = next(row for row in maps.rows if row.procs == ["D110"])
+        assert flow.red == 196
+        assert flow.green == 98
+        assert flow.blue == 0
+        assert flow.geo is not None
+        assert flow.geo.file == "*.cgr"
+        stud = next(row for row in maps.rows if row.procs == ["78"])
+        assert stud.geo is not None
+        assert stud.geo.mode == "empty"
+        assert stud.geo.enabled is True
+        rivet = next(row for row in maps.rows if row.procs == ["S210"])
+        assert rivet.additional_tag is not None
+        assert rivet.additional_tag.preset == "mechanic"
+        assert rivet.tag_copy is True
+        s250 = next(row for row in maps.rows if row.procs == ["S250"])
+        assert s250.geo is not None
+        assert s250.geo.file == r"S240\S250Point.cgr"
+        d140 = next(row for row in maps.rows if row.procs == ["D140"])
+        assert d140.geo is not None
+        assert d140.geo.extra_params == (("MATERIAL", "*"),)
+        mig = next(row for row in maps.rows if row.procs == ["131"])
+        assert mig.geo is not None
+        assert mig.geo.mode == "none"
+        remote = next(row for row in maps.rows if row.procs == ["L527-A"])
+        assert remote.geo is not None
+        assert remote.geo.enabled is False
 
     def test_usertech_has_inline_commands(self, tmp_path: Path) -> None:
         with_forms = tmp_path / "with.xml"

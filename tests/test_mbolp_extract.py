@@ -234,6 +234,7 @@ class TestConvertUsertech:
         assert captured["init"]["default_point_gap"] == "10"
         assert captured["init"]["default_icon"] == "I_GbfPCA_ADH"
         assert captured["init"]["default_udf_type"] == "DCMWld_CAR_Point"
+        assert captured["init"]["cgr_folder"] is None
         assert (tmp_path / "SortedTechnologyXML").is_dir()
 
     def test_require_inline_forms_follows_master_config(
@@ -295,6 +296,7 @@ class TestConvertUsertech:
                     "ConversionSettings": {
                         "RequireProcessCode": False,
                         "KfdxFolder": "MB",
+                        "CGRFolder": "fastener",
                         "DefaultPointGap": "7",
                         "DefaultIcon": "I_Test",
                         "DefaultUdfType": "TEST_UDF",
@@ -316,6 +318,7 @@ class TestConvertUsertech:
         assert captured["init"]["default_point_gap"] == "7"
         assert captured["init"]["default_icon"] == "I_Test"
         assert captured["init"]["default_udf_type"] == "TEST_UDF"
+        assert captured["init"]["cgr_folder"] == tmp_path / "fastener"
 
     def test_flattens_technology_xml_into_sorted_folder(self, tmp_path: Path) -> None:
         tree = tmp_path / "03_TechnologyXML" / "KSS9-MercedesPackages" / "MB_Gluing"

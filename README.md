@@ -41,12 +41,23 @@ not committed.
 
 `config/MasterConfig.json` `Settings` holds `KopExtraction`
 (`IncludeUserXmlWithoutInlineCommands`), `TechnologyConversion` (process-code
-filter, kfdx folder, default point gap, icon, and UDF type),
+filter, kfdx folder, `CGRFolder`, icon, `Point.UdfType`, `Curve.PointGap`),
 `DefaultFolders`, `Build` (step list), `V5Actions` (IncludeV5, ExistingTask),
 and `Documentation` (WritePowerPoint, PptxTemplate). Mapping tables
 (`KukaUserTechProcessMapping`, `ProcessCodeTagGroupMapping`,
 `ProcessTechnologyCodeMapping`) and sort rules (`KukaUserTechSorting`) stay
-beside `Settings` and `InputData`. Extend them as packages are added.
+beside `Settings` and `InputData`. `Kind` on each technology is `Point` or
+`Curve`: curves get `Curve.PointGap` and an empty VEGEO; points get a CGR
+VEGEO with `Point.UdfType` and an identity RelTransformation. ActionCommand
+layout follows `Kind` unless `CommandKind` is set. `DelayIcon` writes the
+default icon onto curve delay commands. `InlineForms` on a ProcessTechnology
+or UserTech row override named ActionCommands; JSON `null` clears a field.
+`Geo` overrides only the files that differ (`empty`, `none`, `false`, a path,
+or File plus Material/MATERIAL/Pattern). `CGRFolder` is the fastener directory
+GeoFile paths are resolved against (`C110\C110Point.cgr`, `L524\*.cgr`).
+Convert fails when that folder is set and a CGR is missing. `AdditionalTag` is
+`Mechanic` or inferred Robscan for LAS. Extend the tables as packages are
+added.
 
 ## Build everything at once
 
@@ -76,9 +87,10 @@ JSON when you pass them.
   },
   "TechnologyConversion": {
     "RequireProcessCode": true,
-    "DefaultPointGap": "10",
+    "CGRFolder": "",
     "DefaultIcon": "I_GbfPCA_ADH",
-    "DefaultUdfType": "DCMWld_CAR_Point"
+    "Point": { "UdfType": "DCMWld_CAR_Point" },
+    "Curve": { "PointGap": "10" }
   },
   "DefaultFolders": {
     "UserTechs": "work/01_UserTechs",

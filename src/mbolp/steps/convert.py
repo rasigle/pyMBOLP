@@ -61,7 +61,8 @@ def convert_usertech_to_ertc(
     """Convert a UserTech tree with ``KukaToErtcConverter.convert_directory``.
 
     ``MasterConfig.json`` is the mapping and
-    ``Settings.TechnologyConversion``. Process packages write
+    ``Settings.TechnologyConversion``. ``CGRFolder`` is the fastener
+    directory GeoFile paths are resolved against. Process packages write
     ``Technology#{proc}.xml`` under the same relative path. A
     second folder holds the same files flat (filename only). Packages without
     a process code are skipped here and handled by the non-process V5 step.
@@ -96,6 +97,7 @@ def convert_usertech_to_ertc(
         default_point_gap=settings.default_point_gap,
         default_icon=settings.default_icon,
         default_udf_type=settings.default_udf_type,
+        cgr_folder=_resolve_cgr_folder(settings.cgr_folder, workspace.root),
     )
     inner = converter.convert_directory(
         source,
@@ -142,6 +144,14 @@ def flatten_technology_xmls(
     count = len(list(dest.glob("*.xml")))
     logger.info("Sorted %s Technology XML file(s) into %s.", count, dest)
     return count
+
+
+def _resolve_cgr_folder(value: str | None, root: Path) -> Path | None:
+    text = (value or "").strip()
+    if not text:
+        return None
+    path = Path(text)
+    return path if path.is_absolute() else root / path
 
 
 def _resolve_sorted_ertc(
