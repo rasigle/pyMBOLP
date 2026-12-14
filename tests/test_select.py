@@ -2,23 +2,20 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from pyv5robotlib.robot.search import _product_name, _selection_count
 
-from mbolp.actions.select import (
-    _product_name,
-    _selection_count,
-    robot_from_product,
-    select_robot,
-)
+from mbolp.actions.select import robot_from_product, select_robot
 
 
 class TestRobotFromProduct:
     def test_returns_robot_when_product_is_robot(self, monkeypatch: Any) -> None:
         product = SimpleNamespace(name="010RB_100")
         monkeypatch.setattr(
-            "mbolp.actions.select.is_robot", lambda item: item is product
+            "pyv5robotlib.robot.search.is_robot", lambda item: item is product
         )
         monkeypatch.setattr(
-            "mbolp.actions.select.Robot", lambda item: SimpleNamespace(wrapped=item)
+            "pyv5robotlib.robot.search.Robot",
+            lambda item: SimpleNamespace(wrapped=item),
         )
         robot = robot_from_product(product)
         assert robot is not None
@@ -28,17 +25,18 @@ class TestRobotFromProduct:
         parent = SimpleNamespace(name="010RB_100", parent=None)
         child = SimpleNamespace(name="Link.1", parent=parent)
         monkeypatch.setattr(
-            "mbolp.actions.select.is_robot", lambda item: item is parent
+            "pyv5robotlib.robot.search.is_robot", lambda item: item is parent
         )
         monkeypatch.setattr(
-            "mbolp.actions.select.Robot", lambda item: SimpleNamespace(wrapped=item)
+            "pyv5robotlib.robot.search.Robot",
+            lambda item: SimpleNamespace(wrapped=item),
         )
         robot = robot_from_product(child)
         assert robot is not None
         assert robot.wrapped is parent
 
     def test_returns_none_when_no_robot_in_chain(self, monkeypatch: Any) -> None:
-        monkeypatch.setattr("mbolp.actions.select.is_robot", lambda _item: False)
+        monkeypatch.setattr("pyv5robotlib.robot.search.is_robot", lambda _item: False)
         product = SimpleNamespace(name="Fixture", parent=None)
         assert robot_from_product(product) is None
 
@@ -75,11 +73,11 @@ class TestSelectRobot:
             application=SimpleNamespace(try_active_document=lambda: document)
         )
         monkeypatch.setattr(
-            "mbolp.actions.select.Product",
+            "pyv5robotlib.robot.search.Product",
             lambda com: SimpleNamespace(name="010RB_100", com=com),
         )
         monkeypatch.setattr(
-            "mbolp.actions.select.robot_from_product",
+            "pyv5robotlib.robot.search.robot_from_product",
             lambda _product: SimpleNamespace(name="010RB_100"),
         )
         robot = select_robot(session)  # type: ignore[arg-type]
@@ -114,10 +112,12 @@ class TestSelectRobot:
             application=SimpleNamespace(try_active_document=lambda: document)
         )
         monkeypatch.setattr(
-            "mbolp.actions.select.Product",
+            "pyv5robotlib.robot.search.Product",
             lambda com: SimpleNamespace(name="Fixture", com=com),
         )
-        monkeypatch.setattr("mbolp.actions.select.robot_from_product", lambda _p: None)
+        monkeypatch.setattr(
+            "pyv5robotlib.robot.search.robot_from_product", lambda _p: None
+        )
         with pytest.raises(RuntimeError, match="is not a robot"):
             select_robot(session)  # type: ignore[arg-type]
 

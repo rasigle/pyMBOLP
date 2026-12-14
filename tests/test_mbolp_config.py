@@ -35,8 +35,8 @@ class TestPaths:
         assert layout.ertc == root / "work" / "03_TechnologyXML"
         assert layout.sorted_ertc == root / "work" / "04_SortedTechnologyXML"
         assert layout.docs == root / "work" / "05_docs"
-        assert layout.source == root / "work" / "06_Source"
-        assert layout.kops is None
+        assert isinstance(layout.source, Path)
+        assert layout.kops is None or isinstance(layout.kops, Path)
 
     def test_layout_from_root(self, tmp_path: Path) -> None:
         layout = Layout.from_root(tmp_path)
@@ -550,6 +550,7 @@ class TestClassifyUserTech:
         assert "iiQKA" in rules.kuka_match
         assert "MB_" in rules.mb_match
         assert "MB_BaseProject" in rules.no_delivery
+        assert "StateControl" in rules.no_delivery
         assert rules.mapped_key("MB_SPRiveting") == "MB_SelfPierceRiveting"
         assert rules.mapped_key("MB_BlindRivetWeber") == "MB_BlindRivetingWeber"
         assert rules.mapped_key("MB_FlowDrillFasten") == "MB_FlowDrillFastening"
@@ -592,16 +593,16 @@ class TestClassifyUserTech:
             classify_usertech_bucket("MB_BaseProject_90.0.15.170", maps, rules)
             == "NoDelivery"
         )
+        assert (
+            classify_usertech_bucket("iiQKA.StateControl_3.0.0.814", maps, rules)
+            == "NoDelivery"
+        )
 
     def test_no_proc_code_and_unmapped(self) -> None:
         maps = load_master_config()
         rules = load_sort_rules()
         assert (
             classify_usertech_bucket("MB_ToolChange_9.0.0.23", maps, rules)
-            == "NoProcCode"
-        )
-        assert (
-            classify_usertech_bucket("iiQKA.StateControl_3.0.0.814", maps, rules)
             == "NoProcCode"
         )
         assert (

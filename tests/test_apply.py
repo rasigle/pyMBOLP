@@ -5,6 +5,12 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from pyv5robotlib.robot.generic_action import (
+    child_reference_for_action,
+    create_generic_action_reference,
+)
+from pyv5robotlib.robot.motion import configure_robot_motion
+from pyv5robotlib.robot.task import clear_operations, list_operations
 
 from mbolp.actions.apply import (
     DEFAULT_LIN_MOTION_PROFILE,
@@ -14,10 +20,6 @@ from mbolp.actions.apply import (
     ApplyResult,
     ExistingTaskAction,
     V5ActionCatalogWriter,
-    _child_reference_for_action,
-    _clear_task_operations,
-    _configure_robot_motion,
-    _create_generic_action_reference,
     base_profile_candidates,
     create_named_operation,
     ensure_generic_action,
@@ -144,7 +146,7 @@ class TestFirstOrCreateTag:
             return group
 
         monkeypatch.setattr(
-            "mbolp.actions.apply.V5TagGroup.ensure_in_document", fake_ensure
+            "pyv5robotlib.robot.tag_group.V5TagGroup.ensure_in_document", fake_ensure
         )
         document = object()
         session = SimpleNamespace(active_document=lambda: document)
@@ -160,7 +162,7 @@ class TestFirstOrCreateTag:
     ) -> None:
         group = FakeGroup(DEFAULT_TAG_GROUP)
         monkeypatch.setattr(
-            "mbolp.actions.apply.V5TagGroup.ensure_in_document",
+            "pyv5robotlib.robot.tag_group.V5TagGroup.ensure_in_document",
             lambda _document, _name: group,
         )
         document = object()
@@ -180,7 +182,7 @@ class TestFirstOrCreateTag:
     def test_created_tag_gets_proc_attribute(self, monkeypatch: Any) -> None:
         group = FakeGroup(DEFAULT_TAG_GROUP)
         monkeypatch.setattr(
-            "mbolp.actions.apply.V5TagGroup.ensure_in_document",
+            "pyv5robotlib.robot.tag_group.V5TagGroup.ensure_in_document",
             lambda _document, _name: group,
         )
         document = object()
@@ -195,7 +197,7 @@ class TestFirstOrCreateTag:
     def test_numeric_proc_gets_a_letter_prefix(self, monkeypatch: Any) -> None:
         group = FakeGroup(DEFAULT_TAG_GROUP)
         monkeypatch.setattr(
-            "mbolp.actions.apply.V5TagGroup.ensure_in_document",
+            "pyv5robotlib.robot.tag_group.V5TagGroup.ensure_in_document",
             lambda _document, _name: group,
         )
         session = SimpleNamespace(active_document=lambda: object())
@@ -223,6 +225,13 @@ class TestSetActionAttributes:
             "OLPInfo": "OLPAction",
         }
 
+    def test_reads_parameters_from_com_when_wrapper_has_none(self) -> None:
+        from mbolp.actions.apply import _action_parameters
+
+        params = FakeParameters()
+        action = SimpleNamespace(com_object=SimpleNamespace(Parameters=params))
+        assert _action_parameters(action) is params
+
     def test_writes_action_icon_when_set(self) -> None:
         parameters = FakeParameters()
         action = SimpleNamespace(parameters=parameters)
@@ -249,7 +258,7 @@ class TestSetTagProc:
             reference_product=SimpleNamespace(user_ref_properties=params)
         )
         monkeypatch.setattr(
-            "mbolp.actions.apply._cast_tag_to_product", lambda _com: product
+            "pyv5robotlib.robot.parameters._cast_tag_to_product", lambda _com: product
         )
         tag = SimpleNamespace(name="ErtcCatalogTag_78", com_tag=SimpleNamespace())
         set_tag_proc(tag, "78")
@@ -334,7 +343,7 @@ class TestWriter:
         monkeypatch.setattr(
             "mbolp.actions.apply.ensure_generic_action", fake_ensure_generic_action
         )
-        monkeypatch.setattr("mbolp.actions.apply._set_via_mode", lambda *_: None)
+        monkeypatch.setattr("mbolp.actions.apply.set_via_mode", lambda *_: None)
         monkeypatch.setattr(
             "mbolp.actions.apply.first_or_create_tag", fake_first_or_create_tag
         )
@@ -481,13 +490,104 @@ class TestWriter:
                 operations=(),
             ),
         )
-        result = V5ActionCatalogWriter(robot, existing_task="delete-task").apply(
-            plan
-        )  # type: ignore[arg-type]
+        result = V5ActionCatalogWriter(robot, existing_task="delete-task").apply(plan)  # type: ignore[arg-type]
         assert result.ok
         assert robot.deleted == ["C110"]
         assert "C110" in robot.tasks
         assert robot.tasks["C110"].name == "C110"
+
+    def test_delete_task_ignores_getter_errors_and_missing_deleter(self) -> None:
+        robot = FakeRobot()
+        robot.try_get_task = lambda _name: (_ for _ in ()).throw(  # type: ignore[method-assign]
+            AttributeError("gone")
+        )
+        plan = (
+            PlannedTask(
+                name="C110",
+                proc="C110",
+                display_name=None,
+                source_path=None,
+                operations=(),
+            ),
+        )
+        result = V5ActionCatalogWriter(
+            robot, existing_task=ExistingTaskAction.DELETE_TASK
+        ).apply(
+            plan
+        )  # type: ignore[arg-type]
+        assert result.ok
+        assert robot.deleted == []
+
+        robot = FakeRobot()
+        robot.ensure_robot_task("C110")
+        robot.try_get_task = None  # type: ignore[assignment]
+        result = V5ActionCatalogWriter(
+            robot, existing_task=ExistingTaskAction.DELETE_TASK
+        ).apply(
+            plan
+        )  # type: ignore[arg-type]
+        assert result.ok
+        assert robot.deleted == ["C110"]
+
+        robot = FakeRobot()
+        robot.ensure_robot_task("C110")
+        robot.delete_robot_task = None  # type: ignore[assignment]
+        result = V5ActionCatalogWriter(
+            robot, existing_task=ExistingTaskAction.DELETE_TASK
+        ).apply(
+            plan
+        )  # type: ignore[arg-type]
+        assert result.ok
+        assert "C110" in robot.tasks
+
+    def test_motion_tags_by_proc_skips_when_tag_set_or_duplicate(
+        self, monkeypatch: Any
+    ) -> None:
+        action = PlannedAction(
+            name="Key_LIN",
+            action_type="Delay",
+            proc="C110",
+            olp_info="OLPMoveAction",
+        )
+        motion_op = PlannedOperation(
+            name="Key_LIN", action=action, needs_robot_motion=True
+        )
+        idle_op = PlannedOperation(name="Init", action=action, needs_robot_motion=False)
+        motion_task = PlannedTask(
+            name="A",
+            proc="C110",
+            display_name=None,
+            source_path=None,
+            operations=(motion_op,),
+        )
+        duplicate = PlannedTask(
+            name="B",
+            proc="C110",
+            display_name=None,
+            source_path=None,
+            operations=(motion_op,),
+        )
+        idle = PlannedTask(
+            name="C",
+            proc="K410",
+            display_name=None,
+            source_path=None,
+            operations=(idle_op,),
+        )
+        robot = FakeRobot()
+        tagged = V5ActionCatalogWriter(robot, motion_tag=FakeTag("T"))
+        assert tagged._motion_tags_by_proc((motion_task,)) == {}
+        created: list[str] = []
+        monkeypatch.setattr(
+            "mbolp.actions.apply.first_or_create_tag",
+            lambda _robot, session=None, proc=None: (
+                created.append(proc or "") or FakeTag(proc or "T")
+            ),
+        )
+        writer = V5ActionCatalogWriter(robot)
+        tags = writer._motion_tags_by_proc((motion_task, duplicate, idle))
+        assert list(tags) == ["C110"]
+        assert created == ["C110"]
 
     def test_delete_task_skips_missing_task(self) -> None:
         robot = FakeRobot()
@@ -515,15 +615,15 @@ class TestWriter:
         task.operations.append("OldOp")
         task.children_activities.append(SimpleNamespace(name="DelayActivity"))
         cleared: list[str] = []
-        original = _clear_task_operations
+        original = clear_operations
 
         def fake_clear(cleared_task: Any) -> None:
             cleared.append(cleared_task.name)
             original(cleared_task)
 
-        monkeypatch.setattr("mbolp.actions.apply._clear_task_operations", fake_clear)
+        monkeypatch.setattr("mbolp.actions.apply.clear_operations", fake_clear)
         monkeypatch.setattr(
-            "mbolp.actions.apply._list_operations",
+            "pyv5robotlib.robot.task.list_operations",
             lambda listed: list(listed.operations),
         )
         plan = (
@@ -572,13 +672,13 @@ class TestClearTaskOperations:
             com_task=SimpleNamespace(delete_operations=lambda ops: deleted.append(ops)),
         )
         monkeypatch.setattr(
-            "mbolp.actions.apply._list_operations",
+            "pyv5robotlib.robot.task.list_operations",
             lambda _task: [op] if not deleted else [],
         )
         monkeypatch.setattr(
-            "mbolp.actions.apply._children_collection", lambda _owner: None
+            "pyv5robotlib.robot.generic_action.children_collection", lambda _owner: None
         )
-        _clear_task_operations(task)  # type: ignore[arg-type]
+        clear_operations(task)  # type: ignore[arg-type]
         assert deleted == [(op,)]
 
     def test_falls_back_to_child_remove(self, monkeypatch: Any) -> None:
@@ -604,8 +704,8 @@ class TestClearTaskOperations:
             com_task=SimpleNamespace(),
             children_activities=children,
         )
-        monkeypatch.setattr("mbolp.actions.apply._list_operations", lambda _task: [])
-        _clear_task_operations(task)  # type: ignore[arg-type]
+        monkeypatch.setattr("pyv5robotlib.robot.task.list_operations", lambda _task: [])
+        clear_operations(task)  # type: ignore[arg-type]
         assert removed == [1]
 
 
@@ -613,7 +713,7 @@ class TestCreateNamedOperation:
     def test_reuses_existing(self, monkeypatch: Any) -> None:
         existing = SimpleNamespace(name="Init")
         monkeypatch.setattr(
-            "mbolp.actions.apply._list_operations", lambda _task: [existing]
+            "pyv5robotlib.robot.task.list_operations", lambda _task: [existing]
         )
         task = SimpleNamespace(name="T", com_task=object())
         assert create_named_operation(task, "Init") is existing  # type: ignore[arg-type]
@@ -626,10 +726,12 @@ class TestCreateNamedOperation:
             captured.append((method, *args))
             return created_com
 
-        monkeypatch.setattr("mbolp.actions.apply._list_operations", lambda _task: [])
-        monkeypatch.setattr("mbolp.actions.apply.call_out_dispatch", fake_call)
+        monkeypatch.setattr("pyv5robotlib.robot.task.list_operations", lambda _task: [])
+        monkeypatch.setattr("pyv5robotlib.robot.task.call_out_dispatch", fake_call)
         wrapped = SimpleNamespace(name="")
-        monkeypatch.setattr("mbolp.actions.apply.ComOperation", lambda _com: wrapped)
+        monkeypatch.setattr(
+            "pyv5robotlib.robot.task.ComOperation", lambda _com: wrapped
+        )
         task = SimpleNamespace(name="T", com_task=SimpleNamespace())
         result = create_named_operation(task, "Init")  # type: ignore[arg-type]
         assert result is wrapped
@@ -648,11 +750,13 @@ class TestCreateNamedOperation:
             return created_com
 
         monkeypatch.setattr(
-            "mbolp.actions.apply._list_operations", lambda _task: [last]
+            "pyv5robotlib.robot.task.list_operations", lambda _task: [last]
         )
-        monkeypatch.setattr("mbolp.actions.apply.call_out_dispatch", fake_call)
+        monkeypatch.setattr("pyv5robotlib.robot.task.call_out_dispatch", fake_call)
         wrapped = SimpleNamespace(name="")
-        monkeypatch.setattr("mbolp.actions.apply.ComOperation", lambda _com: wrapped)
+        monkeypatch.setattr(
+            "pyv5robotlib.robot.task.ComOperation", lambda _com: wrapped
+        )
         task = SimpleNamespace(name="T", com_task=SimpleNamespace())
         result = create_named_operation(task, "LIN_MB_SPR_Process")  # type: ignore[arg-type]
         assert result is wrapped
@@ -664,13 +768,15 @@ class TestEnsureRobotMotion:
     def test_targets_tag(self, monkeypatch: Any) -> None:
         motion_com = object()
         monkeypatch.setattr(
-            "mbolp.actions.apply.call_out_dispatch", lambda *_args: motion_com
+            "pyv5robotlib.robot.motion.call_out_dispatch", lambda *_args: motion_com
         )
         wrapped = SimpleNamespace(name="RobotMotion")
-        monkeypatch.setattr("mbolp.actions.apply.ComRobotMotion", lambda _com: wrapped)
+        monkeypatch.setattr(
+            "pyv5robotlib.robot.motion.ComRobotMotion", lambda _com: wrapped
+        )
         assigned: list[Any] = []
         monkeypatch.setattr(
-            "mbolp.actions.apply._set_tag_target",
+            "pyv5robotlib.robot.motion._set_tag_target",
             lambda motion, tag: assigned.append((motion, tag)),
         )
         tag = SimpleNamespace(name="T1", com_tag=object())
@@ -690,10 +796,14 @@ class TestEnsureRobotMotion:
                 raise AttributeError(method)
             return motion_com
 
-        monkeypatch.setattr("mbolp.actions.apply.call_out_dispatch", fake_call)
+        monkeypatch.setattr("pyv5robotlib.robot.motion.call_out_dispatch", fake_call)
         wrapped = SimpleNamespace(name="RobotMotion")
-        monkeypatch.setattr("mbolp.actions.apply.ComRobotMotion", lambda _com: wrapped)
-        monkeypatch.setattr("mbolp.actions.apply._set_tag_target", lambda *_args: None)
+        monkeypatch.setattr(
+            "pyv5robotlib.robot.motion.ComRobotMotion", lambda _com: wrapped
+        )
+        monkeypatch.setattr(
+            "pyv5robotlib.robot.motion._set_tag_target", lambda *_args: None
+        )
         tag = SimpleNamespace(name="T1", com_tag=object())
         result = ensure_robot_motion(SimpleNamespace(name="OP"), tag)  # type: ignore[arg-type]
         assert result is wrapped
@@ -705,16 +815,18 @@ class TestEnsureRobotMotion:
         order: list[str] = []
         motion_com = object()
         monkeypatch.setattr(
-            "mbolp.actions.apply.call_out_dispatch", lambda *_args: motion_com
+            "pyv5robotlib.robot.motion.call_out_dispatch", lambda *_args: motion_com
         )
         wrapped = SimpleNamespace(name="RobotMotion")
-        monkeypatch.setattr("mbolp.actions.apply.ComRobotMotion", lambda _com: wrapped)
         monkeypatch.setattr(
-            "mbolp.actions.apply._configure_robot_motion",
+            "pyv5robotlib.robot.motion.ComRobotMotion", lambda _com: wrapped
+        )
+        monkeypatch.setattr(
+            "pyv5robotlib.robot.motion.configure_robot_motion",
             lambda *_args, **_kwargs: order.append("configure"),
         )
         monkeypatch.setattr(
-            "mbolp.actions.apply._set_tag_target",
+            "pyv5robotlib.robot.motion._set_tag_target",
             lambda *_args: order.append("tag"),
         )
         tag = SimpleNamespace(name="T1", com_tag=object())
@@ -747,13 +859,15 @@ class TestConfigureRobotMotion:
                 "GetMotionProfiles": ["100%", "2m/s"],
             }[method]
 
-        monkeypatch.setattr("mbolp.actions.apply._list_profile_names", fake_list)
-        monkeypatch.setattr("mbolp.actions.apply._has_profile", lambda *_args: True)
+        monkeypatch.setattr("pyv5robotlib.robot.motion._list_profile_names", fake_list)
         monkeypatch.setattr(
-            "mbolp.actions.apply.RobotMotionProfileEditor.apply",
+            "pyv5robotlib.robot.motion._has_profile", lambda *_args: True
+        )
+        monkeypatch.setattr(
+            "pyv5robotlib.robot.motion.RobotMotionProfileEditor.apply",
             lambda _product, _motion, settings: applied.append(settings),
         )
-        _configure_robot_motion(motion, robot, lin=True, tool_number=1, base_number=1)
+        configure_robot_motion(motion, robot, lin=True, tool_number=1, base_number=1)
         assert types == [LINEAR_MOVE]
         assert applied[0].tool_profile == "TOOL1"
         assert applied[0].object_frame_profile == "BASE1"
@@ -777,13 +891,15 @@ class TestConfigureRobotMotion:
                 "GetMotionProfiles": ["100%", "2m/s"],
             }[method]
 
-        monkeypatch.setattr("mbolp.actions.apply._list_profile_names", fake_list)
-        monkeypatch.setattr("mbolp.actions.apply._has_profile", lambda *_args: True)
+        monkeypatch.setattr("pyv5robotlib.robot.motion._list_profile_names", fake_list)
         monkeypatch.setattr(
-            "mbolp.actions.apply.RobotMotionProfileEditor.apply",
+            "pyv5robotlib.robot.motion._has_profile", lambda *_args: True
+        )
+        monkeypatch.setattr(
+            "pyv5robotlib.robot.motion.RobotMotionProfileEditor.apply",
             lambda _product, _motion, settings: applied.append(settings),
         )
-        _configure_robot_motion(motion, robot, lin=False, tool_number=1, base_number=1)
+        configure_robot_motion(motion, robot, lin=False, tool_number=1, base_number=1)
         assert types == []
         assert applied[0].tool_profile == "TOOL1"
         assert applied[0].object_frame_profile == "BASE1"
@@ -817,7 +933,8 @@ class TestEnsureGenericAction:
     def test_reuses_existing(self, monkeypatch: Any) -> None:
         existing = SimpleNamespace(name="GlueInit")
         monkeypatch.setattr(
-            "mbolp.actions.apply._find_named_action", lambda *_args: existing
+            "pyv5robotlib.robot.generic_action.find_named_action",
+            lambda *_args: existing,
         )
         planned = PlannedAction(
             name="GlueInit",
@@ -832,13 +949,14 @@ class TestEnsureGenericAction:
     def test_creates_when_missing(self, monkeypatch: Any) -> None:
         created = SimpleNamespace(name="")
         monkeypatch.setattr(
-            "mbolp.actions.apply._find_named_action", lambda *_args: None
+            "pyv5robotlib.robot.generic_action.find_named_action", lambda *_args: None
         )
         monkeypatch.setattr(
-            "mbolp.actions.apply._generic_action_factory", lambda _op: object()
+            "pyv5robotlib.robot.generic_action._generic_action_factory",
+            lambda _op: object(),
         )
         monkeypatch.setattr(
-            "mbolp.actions.apply._create_generic_action",
+            "pyv5robotlib.robot.generic_action._create_generic_action",
             lambda *_args: created,
         )
         planned = PlannedAction(
@@ -855,10 +973,11 @@ class TestEnsureGenericAction:
     def test_skips_operation_and_passes_none(self, monkeypatch: Any) -> None:
         captured: dict[str, Any] = {}
         monkeypatch.setattr(
-            "mbolp.actions.apply._find_named_action", lambda *_args: None
+            "pyv5robotlib.robot.generic_action.find_named_action", lambda *_args: None
         )
         monkeypatch.setattr(
-            "mbolp.actions.apply._generic_action_factory", lambda _op: object()
+            "pyv5robotlib.robot.generic_action._generic_action_factory",
+            lambda _op: object(),
         )
 
         def fake_create(
@@ -868,7 +987,9 @@ class TestEnsureGenericAction:
             captured["before"] = _before
             return SimpleNamespace(name="")
 
-        monkeypatch.setattr("mbolp.actions.apply._create_generic_action", fake_create)
+        monkeypatch.setattr(
+            "pyv5robotlib.robot.generic_action._create_generic_action", fake_create
+        )
         planned = PlannedAction(
             name="ArcSeam.ArcOn",
             action_type="Trace",
@@ -889,13 +1010,14 @@ class TestEnsureGenericAction:
             children_activities=children,
         )
         monkeypatch.setattr(
-            "mbolp.actions.apply._find_named_action", lambda *_args: None
+            "pyv5robotlib.robot.generic_action.find_named_action", lambda *_args: None
         )
         monkeypatch.setattr(
-            "mbolp.actions.apply._generic_action_factory", lambda _op: object()
+            "pyv5robotlib.robot.generic_action._generic_action_factory",
+            lambda _op: object(),
         )
         monkeypatch.setattr(
-            "mbolp.actions.apply._create_generic_action",
+            "pyv5robotlib.robot.generic_action._create_generic_action",
             lambda *_args: SimpleNamespace(name=""),
         )
         planned = PlannedAction(
@@ -910,10 +1032,11 @@ class TestEnsureGenericAction:
     def test_empty_operation_passes_none_reference(self, monkeypatch: Any) -> None:
         captured: dict[str, Any] = {}
         monkeypatch.setattr(
-            "mbolp.actions.apply._find_named_action", lambda *_args: None
+            "pyv5robotlib.robot.generic_action.find_named_action", lambda *_args: None
         )
         monkeypatch.setattr(
-            "mbolp.actions.apply._generic_action_factory", lambda _op: object()
+            "pyv5robotlib.robot.generic_action._generic_action_factory",
+            lambda _op: object(),
         )
 
         def fake_create(
@@ -923,7 +1046,9 @@ class TestEnsureGenericAction:
             captured["before"] = _before
             return SimpleNamespace(name="")
 
-        monkeypatch.setattr("mbolp.actions.apply._create_generic_action", fake_create)
+        monkeypatch.setattr(
+            "pyv5robotlib.robot.generic_action._create_generic_action", fake_create
+        )
         planned = PlannedAction(
             name="ArcSeam.ArcSwitch",
             action_type="Delay",
@@ -937,38 +1062,38 @@ class TestEnsureGenericAction:
 
 class TestCreateGenericActionReference:
     def test_none_stays_none(self) -> None:
-        assert _create_generic_action_reference(None) is None
+        assert create_generic_action_reference(None) is None
 
     def test_variant_nothing_becomes_none(self) -> None:
         nothing = SimpleNamespace(vt=9, value=None)
-        assert _create_generic_action_reference(nothing) is None
+        assert create_generic_action_reference(nothing) is None
 
     def test_unwraps_dispatch_from_wrapper(self) -> None:
         com = SimpleNamespace(_oleobj_="dispatch")
         wrapped = SimpleNamespace(com_object=com)
-        assert _create_generic_action_reference(wrapped) is com
+        assert create_generic_action_reference(wrapped) is com
 
     def test_keeps_raw_dispatch(self) -> None:
         com = SimpleNamespace(_oleobj_="dispatch")
-        assert _create_generic_action_reference(com) is com
+        assert create_generic_action_reference(com) is com
 
 
 class TestChildReferenceForAction:
     def test_prefers_provided_child(self) -> None:
         operation = SimpleNamespace(name="ArcOn")
         motion = SimpleNamespace(name="RobotMotion")
-        assert _child_reference_for_action(operation, motion) is motion
+        assert child_reference_for_action(operation, motion) is motion
 
     def test_uses_start_over_delay_activity(self) -> None:
         start = SimpleNamespace(name="Start.2", Type="Start")
         dummy = SimpleNamespace(name="DelayActivity.1", Type="DelayActivity")
         operation = SimpleNamespace(name="ArcOn", children_activities=[dummy, start])
-        assert _child_reference_for_action(operation, None) is start
+        assert child_reference_for_action(operation, None) is start
 
     def test_uses_existing_child(self) -> None:
         child = SimpleNamespace(name="Existing")
         operation = SimpleNamespace(name="ArcOn", children_activities=[child])
-        assert _child_reference_for_action(operation, None) is child
+        assert child_reference_for_action(operation, None) is child
 
     def test_does_not_create_delay_activity_when_empty(self) -> None:
         created: list[str] = []
@@ -977,7 +1102,7 @@ class TestChildReferenceForAction:
             children_activities=[],
             create_child=lambda kind: created.append(kind),
         )
-        assert _child_reference_for_action(operation, None) is None
+        assert child_reference_for_action(operation, None) is None
         assert created == []
 
     def test_skips_operation_and_delay_when_passed_as_preferred(self) -> None:
@@ -987,7 +1112,7 @@ class TestChildReferenceForAction:
             name="ArcOn",
             children_activities=[dummy, start],
         )
-        assert _child_reference_for_action(operation, operation) is start
+        assert child_reference_for_action(operation, operation) is start
 
     def test_reads_one_based_children_collection(self) -> None:
         child = SimpleNamespace(name="Start.2", Type="Start")
@@ -1002,7 +1127,7 @@ class TestChildReferenceForAction:
                 return child
 
         operation = SimpleNamespace(name="ArcOn", children_activities=Children())
-        assert _child_reference_for_action(operation, None) is child
+        assert child_reference_for_action(operation, None) is child
 
 
 class TestApplyErrorPaths:
@@ -1029,7 +1154,7 @@ class TestApplyErrorPaths:
             "mbolp.actions.apply.create_named_operation",
             lambda *_args: SimpleNamespace(name="OP"),
         )
-        monkeypatch.setattr("mbolp.actions.apply._set_via_mode", lambda *_args: None)
+        monkeypatch.setattr("mbolp.actions.apply.set_via_mode", lambda *_args: None)
         robot = FakeRobot()
         writer = V5ActionCatalogWriter(robot)  # type: ignore[arg-type]
         planned = PlannedOperation(
@@ -1064,24 +1189,24 @@ class TestApplyErrorPaths:
             pass
 
     def test_list_operations_wraps_com_items(self, monkeypatch: Any) -> None:
-        from mbolp.actions.apply import _list_operations
-
         monkeypatch.setattr(
-            "mbolp.actions.apply.call_out_safe_array",
+            "pyv5robotlib.robot.task.call_out_safe_array",
             lambda *_args: [object(), None],
         )
         wrapped = SimpleNamespace(name="OP")
-        monkeypatch.setattr("mbolp.actions.apply.ComOperation", lambda _com: wrapped)
+        monkeypatch.setattr(
+            "pyv5robotlib.robot.task.ComOperation", lambda _com: wrapped
+        )
         task = SimpleNamespace(com_task=object())
-        assert _list_operations(task) == [wrapped]  # type: ignore[arg-type]
+        assert list_operations(task) == [wrapped]  # type: ignore[arg-type]
 
     def test_create_named_operation_reports_failure(self, monkeypatch: Any) -> None:
-        monkeypatch.setattr("mbolp.actions.apply._list_operations", lambda _task: [])
+        monkeypatch.setattr("pyv5robotlib.robot.task.list_operations", lambda _task: [])
         monkeypatch.setattr(
-            "mbolp.actions.apply.call_out_dispatch", lambda *_args: None
+            "pyv5robotlib.robot.task.call_out_dispatch", lambda *_args: None
         )
         monkeypatch.setattr(
-            "mbolp.actions.apply._try_create_child_operation", lambda _task: None
+            "pyv5robotlib.robot.task._try_create_child_operation_on", lambda _task: None
         )
         task = SimpleNamespace(name="T", com_task=object())
         with pytest.raises(RuntimeError, match="could not create operation"):
@@ -1089,13 +1214,14 @@ class TestApplyErrorPaths:
 
     def test_ensure_generic_action_reports_failure(self, monkeypatch: Any) -> None:
         monkeypatch.setattr(
-            "mbolp.actions.apply._find_named_action", lambda *_args: None
+            "pyv5robotlib.robot.generic_action.find_named_action", lambda *_args: None
         )
         monkeypatch.setattr(
-            "mbolp.actions.apply._generic_action_factory", lambda _op: object()
+            "pyv5robotlib.robot.generic_action._generic_action_factory",
+            lambda _op: object(),
         )
         monkeypatch.setattr(
-            "mbolp.actions.apply._create_generic_action",
+            "pyv5robotlib.robot.generic_action._create_generic_action",
             lambda *_args: (_ for _ in ()).throw(RuntimeError("no library")),
         )
         planned = PlannedAction(

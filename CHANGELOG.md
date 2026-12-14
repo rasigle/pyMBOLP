@@ -6,6 +6,12 @@ All notable changes to pyertcactions are recorded here.
 
 ### Moved
 
+- UserTech package-folder helpers, teachable-inline-form checks, and
+  extracted-folder walking live in `pykuka.usertech`. UserTech sorting
+  (`SortRules`, process/non-process maps, delivery buckets) lives in
+  `pymercedes.mb_olp`. V5 names, robot selection, named operations,
+  robot motions, generic actions, and knowledge parameters live in
+  `pyv5robotlib`. MBOLP re-exports the same names.
 - Sources live in `src/mbolp`, split into `steps`, `report` and `actions`.
   `pyertcactions` remains as a compatibility alias for `mbolp.actions`.
 
@@ -47,6 +53,9 @@ All notable changes to pyertcactions are recorded here.
   Assemble writes sibling `xml/` (sorted KUKA UserTech XML) and
   `Config-Files/` (flat `Technology#*.xml`) under
   `InputData.MBOLPTargetPath`, matching `MBOLP_V4.1`.
+  `KukaUserTechSorting.NoDelivery` tokens match the package name or the
+  last dotted segment, so `StateControl` sorts `iiQKA.StateControl` into
+  `NoDelivery`.
 - Standard-Tech_KSS9 GeoConfiguration and AdditionalTagConfiguration are
   reproduced from ProcessType defaults plus compact Geo overrides (`empty`,
   `none`, `false`, a CGR path, or File + Material/MATERIAL/Pattern).

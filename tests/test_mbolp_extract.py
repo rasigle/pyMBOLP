@@ -83,6 +83,7 @@ class TestExtractUsertech:
             "KSS9-MercedesPackages/MB_SPRiveting_9.0.1.41.kop": "MB_SPRiveting.xml",
             "KSS9-MercedesPackages/MB_ToolChange_9.0.0.23.kop": "MB_ToolChange.xml",
             "KSS9-MercedesPackages/MB_BaseProject_90.0.15.170.kop": "MB_BASEPROJECT_VEL.xml",
+            "KSS9-KukaLicensePackages/iiQKA.StateControl_3.0.0.814.kop": "StateControl.xml",
             "KSS9-ThirdPartyLicensePackages/TCP.control_1.1.0.22.kop": "TCPcontrol.xml",
         }
         for relative, xml_name in packages.items():
@@ -90,7 +91,7 @@ class TestExtractUsertech:
         out = tmp_path / "UserTechs"
         sorted_out = tmp_path / "SortedUserTechs"
         result = extract_usertech(kops, out, sorted_output=sorted_out)
-        assert result.extracted_packages == 6
+        assert result.extracted_packages == 7
         assert (out / "KSS9-MercedesPackages" / "MB_Clinching_9.0.2.83").is_dir()
         assert (sorted_out / "Kuka" / "ArcSeam.xml").is_file()
         assert (sorted_out / "MB" / "MB_ClinchingStatement.xml").is_file()
@@ -98,11 +99,12 @@ class TestExtractUsertech:
         assert (sorted_out / "NoProcCode" / "MB_ToolChange.xml").is_file()
         assert (sorted_out / "NoProcCode" / "TCPcontrol.xml").is_file()
         assert (sorted_out / "NoDelivery" / "MB_BASEPROJECT_VEL.xml").is_file()
+        assert (sorted_out / "NoDelivery" / "StateControl.xml").is_file()
         assert result.sorted_counts == {
             "Kuka": 1,
             "MB": 2,
             "NoProcCode": 2,
-            "NoDelivery": 1,
+            "NoDelivery": 2,
         }
 
     def test_skips_usertech_xml_without_inline_commands(self, tmp_path: Path) -> None:
