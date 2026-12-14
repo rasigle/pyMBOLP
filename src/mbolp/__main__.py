@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from mbolp.actions import ExistingTaskAction
-from mbolp.paths import Layout, default_layout
+from mbolp.paths import Layout
 from mbolp.pipeline import STEPS, build, run_steps
 from mbolp.report.document import document_xmls
 from mbolp.steps.convert import convert_usertech_to_ertc
@@ -26,12 +26,28 @@ def _add_root(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def _add_existing_task(parser: argparse.ArgumentParser) -> None:
+def _add_config(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--config",
+        type=Path,
+        default=None,
+        help="MasterConfig.json (default: config/MasterConfig.json).",
+    )
+
+
+def _add_existing_task(
+    parser: argparse.ArgumentParser,
+    *,
+    default: str | None = ExistingTaskAction.KEEP.value,
+) -> None:
     parser.add_argument(
         "--existing-task",
         choices=[item.value for item in ExistingTaskAction],
-        default=ExistingTaskAction.KEEP.value,
-        help="How to treat an existing RobotTask in V5 steps.",
+        default=default,
+        help=(
+            "How to treat an existing RobotTask in V5 steps. "
+            "Default: MasterConfig Settings.V5Actions.ExistingTask, or keep."
+        ),
     )
 
 
@@ -48,9 +64,10 @@ def _add_template(parser: argparse.ArgumentParser) -> None:
 
 
 def _layout(args: argparse.Namespace) -> Layout:
-    if getattr(args, "root", None) is not None:
-        return Layout.from_root(args.root)
-    return default_layout()
+    return Layout.from_root(
+        getattr(args, "root", None),
+        config=getattr(args, "config", None),
+    )
 
 
 def _print_errors(errors: list[str]) -> None:
@@ -62,9 +79,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=(
             "MBOLP: extract UserTech from KOP files, convert to ERTC XML, "
-            "write V5 actions, assemble source files, and document the result. "
-            "Each step runs on its own. ``build`` runs extract, convert, source, "
-            "and docs together."
+            "assemble source files, and document the result. V5 actions are "
+            "optional. Each step runs on its own. ``build`` runs the pipeline "
+            "from MasterConfig.json Settings (folders, conversion, build, V5, docs)."
         )
     )
     sub = parser.add_subparsers(dest="command", required=True)
@@ -77,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
         "--kops",
         type=Path,
         default=None,
-        help="Folder of .kop files (default: work/kops).",
+        help="Folder of .kop files (required unless InputData.KUKAUserTechKopPackagesRootPath is set).",
     )
     extract_parser.add_argument(
         "--output",
@@ -135,48 +152,18 @@ def main(argv: list[str] | None = None) -> int:
 
     source_parser = sub.add_parser(
         "source",
-        help="Copy UserTech XML, Technology XML, and MasterConfig into work/06_Source.",
+        help="Step 3: assemble the MBOLP package (InputData.MBOLPTargetPath).",
     )
     _add_root(source_parser)
+    _add_config(source_parser)
     source_parser.add_argument(
         "--output",
         type=Path,
         default=None,
-        help="Source snapshot folder (default: work/06_Source).",
+        help="Assembled MBOLP folder (default: InputData.MBOLPTargetPath).",
     )
 
-    process_parser = sub.add_parser(
-        "v5-process", help="Step 3: create V5 actions from Technology XML."
-    )
-    _add_root(process_parser)
-    _add_existing_task(process_parser)
-    process_parser.add_argument(
-        "--folder",
-        type=Path,
-        default=None,
-        help="Folder of Technology#*.xml (default: work/03_TechnologyXML).",
-    )
-
-    nonprocess_parser = sub.add_parser(
-        "v5-nonprocess",
-        help="Step 4: create V5 actions for non-process UserTech XML.",
-    )
-    _add_root(nonprocess_parser)
-    _add_existing_task(nonprocess_parser)
-    nonprocess_parser.add_argument(
-        "--usertechs",
-        type=Path,
-        default=None,
-        help="Extracted UserTech tree (default: work/01_UserTechs).",
-    )
-    nonprocess_parser.add_argument(
-        "--config",
-        type=Path,
-        default=None,
-        help="MasterConfig.json (default: config/MasterConfig.json).",
-    )
-
-    docs_parser = sub.add_parser("docs", help="Step 5: write XML documentation.")
+    docs_parser = sub.add_parser("docs", help="Step 4: write XML documentation.")
     _add_root(docs_parser)
     docs_parser.add_argument(
         "--usertechs",
@@ -209,22 +196,62 @@ def main(argv: list[str] | None = None) -> int:
     )
     _add_template(docs_parser)
 
+    process_parser = sub.add_parser(
+        "v5-process",
+        help="Optional: create V5 actions from Technology XML (not in the default pipeline).",
+    )
+    _add_root(process_parser)
+    _add_config(process_parser)
+    _add_existing_task(process_parser)
+    process_parser.add_argument(
+        "--folder",
+        type=Path,
+        default=None,
+        help="Folder of Technology#*.xml (default: work/03_TechnologyXML).",
+    )
+
+    nonprocess_parser = sub.add_parser(
+        "v5-nonprocess",
+        help="Optional: create V5 actions for non-process UserTech XML (not in the default pipeline).",
+    )
+    _add_root(nonprocess_parser)
+    _add_existing_task(nonprocess_parser)
+    nonprocess_parser.add_argument(
+        "--usertechs",
+        type=Path,
+        default=None,
+        help="Extracted UserTech tree (default: work/01_UserTechs).",
+    )
+    nonprocess_parser.add_argument(
+        "--config",
+        type=Path,
+        default=None,
+        help="MasterConfig.json (default: config/MasterConfig.json).",
+    )
+
     build_parser = sub.add_parser(
         "build",
-        help="Run extract, convert, source, and docs. Add --v5 to include V5 steps.",
+        help="Run the pipeline from MasterConfig.json. Override steps with --v5 / --no-v5.",
     )
     _add_root(build_parser)
-    _add_existing_task(build_parser)
+    _add_config(build_parser)
+    _add_existing_task(build_parser, default=None)
     build_parser.add_argument(
         "--kops",
         type=Path,
         default=None,
-        help="Folder of .kop files (default: work/kops).",
+        help="Folder of .kop files (required unless InputData.KUKAUserTechKopPackagesRootPath is set).",
     )
     build_parser.add_argument(
         "--v5",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Include or skip V5 steps (default: Settings.V5Actions.IncludeV5).",
+    )
+    build_parser.add_argument(
+        "--no-pptx",
         action="store_true",
-        help="Also run V5 process and non-process steps (needs an open DELMIA).",
+        help="Write markdown only in the docs step.",
     )
     _add_template(build_parser)
 
@@ -233,12 +260,13 @@ def main(argv: list[str] | None = None) -> int:
         help="Run selected steps in order, e.g. --steps extract convert.",
     )
     _add_root(run_parser)
-    _add_existing_task(run_parser)
+    _add_config(run_parser)
+    _add_existing_task(run_parser, default=None)
     run_parser.add_argument(
         "--kops",
         type=Path,
         default=None,
-        help="Folder of .kop files for the extract step (default: work/kops).",
+        help="Folder of .kop files for the extract step (required unless InputData.KUKAUserTechKopPackagesRootPath is set).",
     )
     run_parser.add_argument(
         "--steps",
@@ -258,7 +286,7 @@ def main(argv: list[str] | None = None) -> int:
     layout = _layout(args)
     try:
         return _dispatch(args, layout)
-    except (FileNotFoundError, RuntimeError, TypeError, ValueError, OSError) as exc:
+    except (RuntimeError, TypeError, ValueError, OSError) as exc:
         print(exc, file=sys.stderr)
         return 1
 
@@ -266,10 +294,9 @@ def main(argv: list[str] | None = None) -> int:
 def _dispatch(args: argparse.Namespace, layout: Layout) -> int:
     command = args.command
     if command == "extract":
-        source = args.kops if args.kops is not None else layout.kops
         target = args.output if args.output is not None else None
         extracted = extract_usertech(
-            source,
+            args.kops,
             target,
             sorted_output=args.sorted_output,
             config=args.config,
@@ -364,6 +391,7 @@ def _dispatch(args: argparse.Namespace, layout: Layout) -> int:
             include_v5=args.v5,
             existing_task=args.existing_task,
             pptx_template=args.template,
+            write_powerpoint=False if args.no_pptx else None,
         )
         print("Ran: " + ", ".join(built.steps))
         _print_errors(built.errors)

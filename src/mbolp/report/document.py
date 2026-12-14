@@ -1,4 +1,4 @@
-"""Step 5: document extracted UserTech XML and generated ERTC technology XML."""
+"""Step 4: document extracted UserTech XML and generated ERTC technology XML."""
 
 from __future__ import annotations
 
@@ -696,7 +696,7 @@ def _drop_content_placeholders(slide: Any) -> None:
         PP_PLACEHOLDER.SLIDE_NUMBER,
     }
     drop = {PP_PLACEHOLDER.BODY, PP_PLACEHOLDER.OBJECT}
-    for shape in list(slide.shapes):
+    for shape in slide.shapes:
         if not getattr(shape, "is_placeholder", False):
             continue
         try:
@@ -804,7 +804,7 @@ def _pptx_bytes_from_template(template: Path) -> BytesIO:
 
 def _clear_slides(deck: Any) -> None:
     sld_id_lst = deck.slides._sldIdLst
-    for sld_id in list(sld_id_lst.sldId_lst):
+    for sld_id in sld_id_lst.sldId_lst:
         deck.part.drop_rel(sld_id.rId)
         sld_id_lst.remove(sld_id)
 

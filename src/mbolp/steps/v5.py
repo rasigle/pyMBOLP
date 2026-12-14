@@ -50,7 +50,7 @@ def create_process_actions(
     recursive: bool = True,
     layout: Layout | None = None,
 ) -> ApplyResult:
-    """Step 3: create V5 tasks from ERTC ``Technology#*.xml`` files."""
+    """Optional: create V5 tasks from ERTC ``Technology#*.xml`` files."""
     workspace = layout or default_layout()
     source = Path(folder) if folder is not None else workspace.ertc
     logger.info("Creating V5 process actions from %s.", source)
@@ -68,7 +68,7 @@ def plan_nonprocess_actions(
     layout: Layout | None = None,
     include_unmapped: bool = True,
 ) -> NonProcessResult:
-    """Step 4: plan one V5 task per non-process UserTech XML (COM-free)."""
+    """Optional: plan one V5 task per non-process UserTech XML (COM-free)."""
     workspace = layout or default_layout()
     source = Path(usertechs) if usertechs is not None else workspace.usertechs
     mapping = Path(config) if config is not None else workspace.config
@@ -115,7 +115,7 @@ def create_nonprocess_actions(
     include_unmapped: bool = True,
     existing_task: ExistingTaskAction | str = ExistingTaskAction.KEEP,
 ) -> NonProcessResult:
-    """Step 4: create one V5 RobotTask per non-process UserTech XML.
+    """Optional: create one V5 RobotTask per non-process UserTech XML.
 
     Each teachable inline form (``InlineForm`` or ``MotionInlineForm``)
     becomes one operation plus generic action. Packages classified as

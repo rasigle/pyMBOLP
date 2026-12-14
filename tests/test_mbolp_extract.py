@@ -6,6 +6,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
+
 from mbolp.paths import Layout
 from mbolp.steps.convert import convert_usertech_to_ertc, flatten_technology_xmls
 from mbolp.steps.extract import extract_usertech, sort_usertechs
@@ -40,6 +42,21 @@ def _write_kop(path: Path, entries: dict[str, str]) -> Path:
 
 
 class TestExtractUsertech:
+    def test_requires_kops(self, tmp_path: Path) -> None:
+        with pytest.raises(ValueError, match="KOP folder is required"):
+            extract_usertech(layout=Layout.from_root(tmp_path))
+
+    def test_uses_json_kops(self, tmp_path: Path) -> None:
+        kops = tmp_path / "bundle"
+        config_dir = tmp_path / "config"
+        config_dir.mkdir()
+        (config_dir / "MasterConfig.json").write_text(
+            json.dumps({"Kops": str(kops)}),
+            encoding="utf-8",
+        )
+        with pytest.raises(FileNotFoundError, match="KOP folder not found"):
+            extract_usertech(layout=Layout.from_root(tmp_path))
+
     def test_keeps_bundle_and_package_folder(self, tmp_path: Path) -> None:
         kops = tmp_path / "kops"
         _write_kop(
@@ -124,10 +141,10 @@ class TestExtractUsertech:
         config.write_text(
             json.dumps(
                 {
-                    "GlobalSettings": {
+                    "KopExtractionSettings": {
                         "IncludeUserXmlWithoutInlineCommands": True,
                     },
-                    "UserTechProcessMapping": [
+                    "KukaUserTechProcessMapping": [
                         {
                             "UserTech": "MB_Clinching",
                             "ProcessCode": "C110",
@@ -139,7 +156,7 @@ class TestExtractUsertech:
                             "TechnologyCode": "CL",
                         }
                     ],
-                    "SortedUserTechs": {"MBMatch": ["MB_"]},
+                    "KukaUserTechSorting": {"MBMatch": ["MB_"]},
                 }
             ),
             encoding="utf-8",
@@ -193,6 +210,9 @@ class TestConvertUsertech:
         captured: dict[str, Any] = {}
 
         class FakeConverter:
+            def __init__(self, **kwargs: Any) -> None:
+                captured["init"] = kwargs
+
             def convert_directory(self, root: Path, **kwargs: Any) -> SimpleNamespace:
                 captured["root"] = root
                 captured["kwargs"] = kwargs
@@ -211,6 +231,9 @@ class TestConvertUsertech:
         assert captured["kwargs"]["mapping"] == config
         assert captured["kwargs"]["require_process_code"] is True
         assert captured["kwargs"]["require_inline_forms"] is True
+        assert captured["init"]["default_point_gap"] == "10"
+        assert captured["init"]["default_icon"] == "I_GbfPCA_ADH"
+        assert captured["init"]["default_udf_type"] == "DCMWld_CAR_Point"
         assert (tmp_path / "SortedTechnologyXML").is_dir()
 
     def test_require_inline_forms_follows_master_config(
@@ -219,6 +242,9 @@ class TestConvertUsertech:
         captured: dict[str, Any] = {}
 
         class FakeConverter:
+            def __init__(self, **kwargs: Any) -> None:
+                captured["init"] = kwargs
+
             def convert_directory(self, root: Path, **kwargs: Any) -> SimpleNamespace:
                 captured["kwargs"] = kwargs
                 return SimpleNamespace(failures=[], configs=[], written=[], skipped=[])
@@ -230,10 +256,10 @@ class TestConvertUsertech:
         config.write_text(
             json.dumps(
                 {
-                    "GlobalSettings": {
+                    "KopExtractionSettings": {
                         "IncludeUserXmlWithoutInlineCommands": True,
                     },
-                    "UserTechProcessMapping": [],
+                    "KukaUserTechProcessMapping": [],
                 }
             ),
             encoding="utf-8",
@@ -245,6 +271,51 @@ class TestConvertUsertech:
             layout=Layout.from_root(tmp_path),
         )
         assert captured["kwargs"]["require_inline_forms"] is False
+
+    def test_conversion_settings_forwarded_to_converter(
+        self, tmp_path: Path, monkeypatch: Any
+    ) -> None:
+        captured: dict[str, Any] = {}
+
+        class FakeConverter:
+            def __init__(self, **kwargs: Any) -> None:
+                captured["init"] = kwargs
+
+            def convert_directory(self, root: Path, **kwargs: Any) -> SimpleNamespace:
+                captured["kwargs"] = kwargs
+                return SimpleNamespace(failures=[], configs=[], written=[], skipped=[])
+
+        monkeypatch.setattr("mbolp.steps.convert.KukaToErtcConverter", FakeConverter)
+        usertechs = tmp_path / "UserTechs"
+        usertechs.mkdir()
+        config = tmp_path / "MasterConfig.json"
+        config.write_text(
+            json.dumps(
+                {
+                    "ConversionSettings": {
+                        "RequireProcessCode": False,
+                        "KfdxFolder": "MB",
+                        "DefaultPointGap": "7",
+                        "DefaultIcon": "I_Test",
+                        "DefaultUdfType": "TEST_UDF",
+                    },
+                    "KukaUserTechProcessMapping": [],
+                }
+            ),
+            encoding="utf-8",
+        )
+        convert_usertech_to_ertc(
+            usertechs,
+            tmp_path / "out",
+            config=config,
+            layout=Layout.from_root(tmp_path),
+        )
+        assert captured["kwargs"]["require_process_code"] is False
+        assert captured["kwargs"]["kfdx_folder"] == "MB"
+        assert captured["init"]["kfdx_folder"] == "MB"
+        assert captured["init"]["default_point_gap"] == "7"
+        assert captured["init"]["default_icon"] == "I_Test"
+        assert captured["init"]["default_udf_type"] == "TEST_UDF"
 
     def test_flattens_technology_xml_into_sorted_folder(self, tmp_path: Path) -> None:
         tree = tmp_path / "03_TechnologyXML" / "KSS9-MercedesPackages" / "MB_Gluing"

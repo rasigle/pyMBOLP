@@ -1,8 +1,8 @@
-"""Step 5: document created UserTech and ERTC XML (markdown + PowerPoint).
+"""Step 4: document created UserTech and ERTC XML (markdown + PowerPoint).
 
 Writes a summary table plus per-technology tables of ActionCommands
 (process) and inline forms (non-process), including Process Code, Tech
-code, and taggroup name. Folders: ``examples/folders.py``. Same step:
+code, and taggroup name. Folders: ``examples/local/folders.py``. Same step:
 ``python -m mbolp docs``.
 """
 
@@ -29,7 +29,7 @@ def main() -> int:
             template=TEMPLATE,
             layout=LAYOUT,
         )
-    except (FileNotFoundError, OSError) as exc:
+    except OSError as exc:
         print(exc, file=sys.stderr)
         return 1
     if result.markdown is not None:

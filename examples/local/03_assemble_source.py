@@ -1,7 +1,7 @@
-"""Copy all MBOLP source files into ``work/06_Source``.
+"""Step 3: assemble the MBOLP package into ``InputData.MBOLPTargetPath``.
 
-Includes MasterConfig.json, the versioned UserTech tree, SortedUserTechs,
-and Technology XML. Folders: ``examples/folders.py``.
+Copies MasterConfig.json, the versioned UserTech tree, SortedUserTechs,
+and Technology XML. Folders: ``examples/local/folders.py``.
 Same step: ``python -m mbolp source``.
 """
 
@@ -21,7 +21,7 @@ def main() -> int:
     )
     try:
         result = assemble_source_folder(output=SOURCE, layout=LAYOUT)
-    except (FileNotFoundError, OSError, ValueError) as exc:
+    except (OSError, ValueError) as exc:
         print(exc, file=sys.stderr)
         return 1
     print(f"Copied {result.copied_files} source file(s) into {result.output}.")

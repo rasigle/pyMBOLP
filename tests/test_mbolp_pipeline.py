@@ -137,9 +137,156 @@ class TestPipeline:
         result = build(
             kops=tmp_path / "kops", layout=Layout.from_root(tmp_path), include_v5=True
         )
+        with_v5 = [
+            "extract",
+            "convert",
+            "source",
+            "v5-process",
+            "v5-nonprocess",
+            "docs",
+        ]
         assert result.ok
-        assert result.steps == list(STEPS)
-        assert order == list(STEPS)
+        assert result.steps == with_v5
+        assert order == with_v5
+
+    def test_build_reads_steps_from_master_config(
+        self, tmp_path: Path, monkeypatch: Any
+    ) -> None:
+        order: list[str] = []
+        monkeypatch.setattr(
+            "mbolp.pipeline.extract_usertech",
+            lambda *_args, **_kwargs: order.append("extract") or SimpleNamespace(),
+        )
+        monkeypatch.setattr(
+            "mbolp.pipeline.convert_usertech_to_ertc",
+            lambda *_args, **_kwargs: order.append("convert") or SimpleNamespace(),
+        )
+        config_dir = tmp_path / "config"
+        config_dir.mkdir()
+        (config_dir / "MasterConfig.json").write_text(
+            '{"BuildSettings": {"Steps": ["extract", "convert"]}}',
+            encoding="utf-8",
+        )
+        result = build(layout=Layout.from_root(tmp_path))
+        assert result.ok
+        assert result.steps == ["extract", "convert"]
+        assert order == ["extract", "convert"]
+
+    def test_build_include_v5_from_master_config(
+        self, tmp_path: Path, monkeypatch: Any
+    ) -> None:
+        order: list[str] = []
+
+        def _record(name: str) -> SimpleNamespace:
+            order.append(name)
+            return SimpleNamespace()
+
+        monkeypatch.setattr(
+            "mbolp.pipeline.extract_usertech",
+            lambda *_args, **_kwargs: _record("extract"),
+        )
+        monkeypatch.setattr(
+            "mbolp.pipeline.convert_usertech_to_ertc",
+            lambda *_args, **_kwargs: _record("convert"),
+        )
+        monkeypatch.setattr(
+            "mbolp.pipeline.create_process_actions",
+            lambda *_args, **_kwargs: _record("v5-process"),
+        )
+        monkeypatch.setattr(
+            "mbolp.pipeline.create_nonprocess_actions",
+            lambda *_args, **_kwargs: _record("v5-nonprocess"),
+        )
+        monkeypatch.setattr(
+            "mbolp.pipeline.document_xmls",
+            lambda *_args, **_kwargs: _record("docs"),
+        )
+        config_dir = tmp_path / "config"
+        config_dir.mkdir()
+        (config_dir / "MasterConfig.json").write_text(
+            '{"BuildSettings": {"Steps": ["extract", "convert", "docs"],'
+            ' "IncludeV5": true}}',
+            encoding="utf-8",
+        )
+        result = build(layout=Layout.from_root(tmp_path))
+        assert result.ok
+        assert result.steps == [
+            "extract",
+            "convert",
+            "v5-process",
+            "v5-nonprocess",
+            "docs",
+        ]
+        assert order == result.steps
+
+    def test_build_no_v5_strips_json_v5_steps(
+        self, tmp_path: Path, monkeypatch: Any
+    ) -> None:
+        order: list[str] = []
+        monkeypatch.setattr(
+            "mbolp.pipeline.extract_usertech",
+            lambda *_args, **_kwargs: order.append("extract") or SimpleNamespace(),
+        )
+        monkeypatch.setattr(
+            "mbolp.pipeline.convert_usertech_to_ertc",
+            lambda *_args, **_kwargs: order.append("convert") or SimpleNamespace(),
+        )
+        monkeypatch.setattr(
+            "mbolp.pipeline.document_xmls",
+            lambda *_args, **_kwargs: order.append("docs") or SimpleNamespace(),
+        )
+        config_dir = tmp_path / "config"
+        config_dir.mkdir()
+        (config_dir / "MasterConfig.json").write_text(
+            '{"BuildSettings": {"Steps": ["extract", "convert", "docs"],'
+            ' "IncludeV5": true}}',
+            encoding="utf-8",
+        )
+        result = build(layout=Layout.from_root(tmp_path), include_v5=False)
+        assert result.ok
+        assert result.steps == ["extract", "convert", "docs"]
+        assert order == ["extract", "convert", "docs"]
+
+    def test_run_steps_existing_task_from_json(
+        self, tmp_path: Path, monkeypatch: Any
+    ) -> None:
+        captured: dict[str, Any] = {}
+        monkeypatch.setattr(
+            "mbolp.pipeline.create_process_actions",
+            lambda **kwargs: captured.update(kwargs) or SimpleNamespace(),
+        )
+        config_dir = tmp_path / "config"
+        config_dir.mkdir()
+        (config_dir / "MasterConfig.json").write_text(
+            '{"BuildSettings": {"ExistingTask": "delete-task"}}',
+            encoding="utf-8",
+        )
+        result = run_steps(("v5-process",), layout=Layout.from_root(tmp_path))
+        assert result.ok
+        assert captured["existing_task"] == "delete-task"
+
+    def test_run_steps_write_powerpoint_from_json(
+        self, tmp_path: Path, monkeypatch: Any
+    ) -> None:
+        captured: dict[str, Any] = {}
+        monkeypatch.setattr(
+            "mbolp.pipeline.document_xmls",
+            lambda **kwargs: captured.update(kwargs) or SimpleNamespace(),
+        )
+        config_dir = tmp_path / "config"
+        config_dir.mkdir()
+        (config_dir / "MasterConfig.json").write_text(
+            '{"BuildSettings": {"WritePowerPoint": false}}',
+            encoding="utf-8",
+        )
+        result = run_steps(("docs",), layout=Layout.from_root(tmp_path))
+        assert result.ok
+        assert captured["write_powerpoint"] is False
+
+    def test_run_steps_extract_requires_kops(self, tmp_path: Path) -> None:
+        result = run_steps(("extract",), layout=Layout.from_root(tmp_path))
+        assert result.ok is False
+        assert "KOP folder is required" in result.errors[0]
 
     def test_run_steps_extract_only(self, tmp_path: Path, monkeypatch: Any) -> None:
         captured: dict[str, Any] = {}
@@ -199,9 +346,9 @@ class TestPipeline:
             "extract",
             "convert",
             "source",
+            "docs",
             "v5-process",
             "v5-nonprocess",
-            "docs",
         )
 
 
@@ -387,6 +534,33 @@ class TestCli:
 
         monkeypatch.setattr("mbolp.__main__.build", fake_build)
         assert main(["build", "--root", str(tmp_path)]) == 0
+        assert captured["include_v5"] is None
+
+    def test_build_command_uses_config(self, tmp_path: Path, monkeypatch: Any) -> None:
+        captured: dict[str, Any] = {}
+
+        def fake_build(**kwargs: Any) -> SimpleNamespace:
+            captured.update(kwargs)
+            return SimpleNamespace(steps=["extract"], errors=[], ok=True)
+
+        monkeypatch.setattr("mbolp.__main__.build", fake_build)
+        config = tmp_path / "recipe.json"
+        config.write_text("{}", encoding="utf-8")
+        assert main(["build", "--config", str(config)]) == 0
+        layout = captured["layout"]
+        assert layout.config == config.resolve()
+
+    def test_build_command_v5_flag(self, tmp_path: Path, monkeypatch: Any) -> None:
+        captured: dict[str, Any] = {}
+
+        def fake_build(**kwargs: Any) -> SimpleNamespace:
+            captured.update(kwargs)
+            return SimpleNamespace(steps=["extract"], errors=[], ok=True)
+
+        monkeypatch.setattr("mbolp.__main__.build", fake_build)
+        assert main(["build", "--root", str(tmp_path), "--v5"]) == 0
+        assert captured["include_v5"] is True
+        assert main(["build", "--root", str(tmp_path), "--no-v5"]) == 0
         assert captured["include_v5"] is False
 
     def test_run_selected_steps(self, tmp_path: Path, monkeypatch: Any) -> None:
@@ -645,11 +819,10 @@ class TestNonProcessAndDocs:
         assert "click to add" not in folded
         assert "text hinzufügen" not in folded
         assert any(
-            "KUKA UserTech packages with process mapping" in title for title in titles
+            "UserTech packages with process mapping" in title for title in titles
         )
         assert any(
-            "KUKA UserTech packages without process mapping" in title
-            for title in titles
+            "UserTech packages without process mapping" in title for title in titles
         )
         assert any("K410" in title for title in titles)
         assert any("UserTech package: MB_Gluing" in title for title in titles)
@@ -785,7 +958,7 @@ class TestSourceFolder:
     def test_copies_config_usertech_and_technology(self, tmp_path: Path) -> None:
         layout = Layout.from_root(tmp_path)
         layout.config.parent.mkdir(parents=True)
-        layout.config.write_text('{"UserTechProcessMapping": []}', encoding="utf-8")
+        layout.config.write_text('{"KukaUserTechProcessMapping": []}', encoding="utf-8")
         layout.usertechs.mkdir(parents=True)
         pkg = layout.usertechs / "KSS9-MercedesPackages" / "MB_ToolChange_9.0.0.23"
         pkg.mkdir(parents=True)

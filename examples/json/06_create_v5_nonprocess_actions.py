@@ -1,36 +1,35 @@
-"""Step 4: V5 actions for non-process KUKA UserTech XML.
+"""Optional: V5 non-process actions using ``config/MasterConfig.json``.
 
-One RobotTask per UserTech XML that has no ProcessCode in MasterConfig.json.
-Each teachable inline form becomes one operation plus generic action.
-Needs an open DELMIA CATProcess. Folders: ``examples/folders.py``.
-Same step: ``python -m mbolp v5-nonprocess``.
+Not part of the default pipeline. Reads ``Settings.DefaultFolders`` and
+``Settings.V5Actions.ExistingTask``. Same step: ``python -m mbolp v5-nonprocess``.
+Needs an open DELMIA CATProcess.
 """
 
 from __future__ import annotations
 
 import logging
 import sys
-
-from folders import CONFIG, LAYOUT, USERTECHS
+from pathlib import Path
 
 from mbolp import create_nonprocess_actions
-from mbolp.actions import ExistingTaskAction
+from mbolp.config import load_settings
+from mbolp.paths import Layout
 
-EXISTING_TASK = ExistingTaskAction.DELETE_TASK
+MASTER_CONFIG = Path(__file__).resolve().parents[2] / "config" / "MasterConfig.json"
 
 
 def main() -> int:
     logging.basicConfig(
         level=logging.INFO, format="%(levelname)s %(name)s: %(message)s"
     )
+    layout = Layout.from_root(config=MASTER_CONFIG)
+    settings = load_settings(MASTER_CONFIG)
     try:
         result = create_nonprocess_actions(
-            USERTECHS,
-            config=CONFIG,
-            layout=LAYOUT,
-            existing_task=EXISTING_TASK,
+            layout=layout,
+            existing_task=settings.v5_actions.existing_task,
         )
-    except (FileNotFoundError, RuntimeError, OSError) as exc:
+    except (RuntimeError, OSError) as exc:
         print(exc, file=sys.stderr)
         return 1
     print(result.message)

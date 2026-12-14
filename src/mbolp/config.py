@@ -11,8 +11,13 @@ from pathlib import Path
 from pykuka.usertech import TechPackageError, TechPackageLoader
 from pykuka.usertech.model import InlineForm, MotionInlineForm
 from pymercedes.mb_olp import UserTechMaps, UserTechRow, load_usertech_maps
+from pymercedes.mb_olp.converter.converter import (
+    DEFAULT_ICON,
+    DEFAULT_POINT_GAP,
+    DEFAULT_UDF_TYPE,
+)
 
-from mbolp.paths import Layout, default_layout
+from mbolp.paths import Layout, default_layout, read_config_dict, settings_section
 
 _VERSION_SUFFIX = re.compile(r"_\d+(?:\.\d+)*$")
 
@@ -42,10 +47,59 @@ class SortRules:
 
 
 @dataclass(frozen=True, slots=True)
-class PipelineOptions:
-    """MasterConfig ``GlobalSettings`` switches that apply across steps."""
+class KopExtractionSettings:
+    """MasterConfig ``Settings.KopExtraction`` switches that apply across steps."""
 
     include_user_xml_without_inline_commands: bool = False
+
+
+PipelineOptions = KopExtractionSettings
+
+
+@dataclass(frozen=True, slots=True)
+class ConversionSettings:
+    """MasterConfig ``Settings.TechnologyConversion`` knobs."""
+
+    require_process_code: bool = True
+    kfdx_folder: str | None = None
+    default_point_gap: str = DEFAULT_POINT_GAP
+    default_icon: str | None = DEFAULT_ICON
+    default_udf_type: str = DEFAULT_UDF_TYPE
+
+
+@dataclass(frozen=True, slots=True)
+class BuildSettings:
+    """MasterConfig ``Settings.Build`` knobs for ``python -m mbolp build``."""
+
+    steps: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class V5ActionSettings:
+    """MasterConfig ``Settings.V5Actions`` knobs for optional DELMIA steps."""
+
+    include_v5: bool = False
+    existing_task: str = "keep"
+
+
+@dataclass(frozen=True, slots=True)
+class DocumentationSettings:
+    """MasterConfig ``Settings.Documentation`` knobs for the docs step."""
+
+    write_powerpoint: bool = True
+
+
+@dataclass(frozen=True, slots=True)
+class Settings:
+    """MasterConfig ``Settings`` object (folders stay on :class:`Layout`)."""
+
+    kop_extraction: KopExtractionSettings = field(default_factory=KopExtractionSettings)
+    technology_conversion: ConversionSettings = field(
+        default_factory=ConversionSettings
+    )
+    build: BuildSettings = field(default_factory=BuildSettings)
+    v5_actions: V5ActionSettings = field(default_factory=V5ActionSettings)
+    documentation: DocumentationSettings = field(default_factory=DocumentationSettings)
 
 
 def load_master_config(path: Path | str | None = None) -> UserTechMaps:
@@ -56,29 +110,124 @@ def load_master_config(path: Path | str | None = None) -> UserTechMaps:
     return load_usertech_maps(config_path)
 
 
-def load_pipeline_options(path: Path | str | None = None) -> PipelineOptions:
-    """Load MasterConfig global settings, or the built-in defaults."""
+def load_settings(path: Path | str | None = None) -> Settings:
+    """Load MasterConfig ``Settings``, or the built-in defaults."""
+    defaults = Settings()
     config_path = Path(path) if path is not None else default_layout().config
     if not config_path.is_file():
-        return PipelineOptions()
-    raw = json.loads(config_path.read_text(encoding="utf-8"))
-    if not isinstance(raw, dict):
-        return PipelineOptions()
-    settings = raw.get("GlobalSettings") or raw.get("Settings")
-    sources: list[Mapping[str, object]] = []
-    if isinstance(settings, Mapping):
-        sources.append(settings)
-    sources.append(raw)
-    value: object = None
-    for source in sources:
-        value = source.get("IncludeUserXmlWithoutInlineCommands")
-        if value is None:
-            value = source.get("include_user_xml_without_inline_commands")
-        if value is not None:
-            break
-    return PipelineOptions(
-        include_user_xml_without_inline_commands=_as_bool(value, False),
+        return defaults
+    raw = read_config_dict(config_path)
+    if not raw:
+        return defaults
+    extraction = settings_section(
+        raw, "KopExtraction", "KopExtractionSettings", "GlobalSettings"
     )
+    if not extraction:
+        legacy = raw.get("Settings")
+        if isinstance(legacy, Mapping) and (
+            "IncludeUserXmlWithoutInlineCommands" in legacy
+            or "include_user_xml_without_inline_commands" in legacy
+        ):
+            extraction = legacy
+    conversion = settings_section(
+        raw, "TechnologyConversion", "ConversionSettings", "ConvertSettings"
+    )
+    build = settings_section(raw, "Build", "BuildSettings")
+    v5 = settings_section(raw, "V5Actions")
+    docs = settings_section(raw, "Documentation")
+    include_xml = _first_mapping_value(
+        extraction,
+        "IncludeUserXmlWithoutInlineCommands",
+        "include_user_xml_without_inline_commands",
+    )
+    if include_xml is None:
+        include_xml = _first_mapping_value(
+            raw,
+            "IncludeUserXmlWithoutInlineCommands",
+            "include_user_xml_without_inline_commands",
+        )
+    existing = _optional_str(
+        _first_mapping_value(v5, "ExistingTask", "existing_task") if v5 else None,
+        None,
+    )
+    if existing is None:
+        existing = _optional_str(
+            _first_mapping_value(build, "ExistingTask", "existing_task"),
+            defaults.v5_actions.existing_task,
+        )
+    write_ppt = _first_mapping_value(docs, "WritePowerPoint", "write_powerpoint")
+    if write_ppt is None:
+        write_ppt = _first_mapping_value(build, "WritePowerPoint", "write_powerpoint")
+    include_v5 = _first_mapping_value(v5, "IncludeV5", "include_v5")
+    if include_v5 is None:
+        include_v5 = _first_mapping_value(build, "IncludeV5", "include_v5")
+    icon = _optional_str(
+        _first_mapping_value(conversion, "DefaultIcon", "default_icon"),
+        defaults.technology_conversion.default_icon,
+    )
+    return Settings(
+        kop_extraction=KopExtractionSettings(
+            include_user_xml_without_inline_commands=_as_bool(include_xml, False),
+        ),
+        technology_conversion=ConversionSettings(
+            require_process_code=_as_bool(
+                _first_mapping_value(
+                    conversion, "RequireProcessCode", "require_process_code"
+                ),
+                defaults.technology_conversion.require_process_code,
+            ),
+            kfdx_folder=_optional_str(
+                _first_mapping_value(conversion, "KfdxFolder", "kfdx_folder")
+            ),
+            default_point_gap=_string_value(
+                _first_mapping_value(
+                    conversion, "DefaultPointGap", "default_point_gap"
+                ),
+                defaults.technology_conversion.default_point_gap,
+            ),
+            default_icon=(
+                icon
+                if icon is not None
+                else defaults.technology_conversion.default_icon
+            ),
+            default_udf_type=_string_value(
+                _first_mapping_value(conversion, "DefaultUdfType", "default_udf_type"),
+                defaults.technology_conversion.default_udf_type,
+            ),
+        ),
+        build=BuildSettings(
+            steps=_string_tuple(
+                _first_mapping_value(build, "Steps", "steps"),
+                defaults.build.steps,
+            ),
+        ),
+        v5_actions=V5ActionSettings(
+            include_v5=_as_bool(include_v5, defaults.v5_actions.include_v5),
+            existing_task=existing or defaults.v5_actions.existing_task,
+        ),
+        documentation=DocumentationSettings(
+            write_powerpoint=_as_bool(
+                write_ppt, defaults.documentation.write_powerpoint
+            ),
+        ),
+    )
+
+
+def load_pipeline_options(path: Path | str | None = None) -> KopExtractionSettings:
+    """Load ``Settings.KopExtraction``, or the built-in defaults."""
+    return load_settings(path).kop_extraction
+
+
+def load_conversion_settings(
+    path: Path | str | None = None,
+) -> ConversionSettings:
+    """Load ``Settings.TechnologyConversion``, or the built-in defaults."""
+    return load_settings(path).technology_conversion
+
+
+def load_build_settings(path: Path | str | None = None) -> BuildSettings:
+    """Load ``Settings.Build``, or the built-in defaults."""
+    return load_settings(path).build
 
 
 def usertech_has_inline_commands(path: Path | str) -> bool:
@@ -98,14 +247,19 @@ def usertech_has_inline_commands(path: Path | str) -> bool:
 
 
 def load_sort_rules(path: Path | str | None = None) -> SortRules:
-    """Load ``SortedUserTechs`` rules from MasterConfig, or the built-in defaults."""
+    """Load ``KukaUserTechSorting`` rules from MasterConfig, or the built-in defaults."""
     config_path = Path(path) if path is not None else default_layout().config
     if not config_path.is_file():
         return SortRules()
     raw = json.loads(config_path.read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
         return SortRules()
-    section = raw.get("SortedUserTechs") or raw.get("SortRules") or {}
+    section = (
+        raw.get("KukaUserTechSorting")
+        or raw.get("SortedUserTechs")
+        or raw.get("SortRules")
+        or {}
+    )
     if not isinstance(section, dict):
         return SortRules()
     aliases = dict(DEFAULT_ALIASES)
@@ -238,7 +392,6 @@ def mapping_rows_for(
 def ensure_layout_dirs(layout: Layout, *names: str) -> None:
     """Create selected layout folders. ``names`` are Layout field names."""
     fields: Iterable[str] = names or (
-        "kops",
         "usertechs",
         "sorted_usertechs",
         "ertc",
@@ -251,6 +404,25 @@ def ensure_layout_dirs(layout: Layout, *names: str) -> None:
         path = getattr(layout, name)
         if isinstance(path, Path):
             path.mkdir(parents=True, exist_ok=True)
+
+
+def _first_mapping_value(source: Mapping[str, object], *keys: str) -> object:
+    for key in keys:
+        if key in source:
+            return source[key]
+    return None
+
+
+def _optional_str(value: object, default: str | None = None) -> str | None:
+    if value is None:
+        return default
+    text = str(value).strip()
+    return text or default
+
+
+def _string_value(value: object, default: str) -> str:
+    text = _optional_str(value)
+    return text if text is not None else default
 
 
 def _as_bool(value: object, default: bool = False) -> bool:

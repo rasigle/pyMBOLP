@@ -21,7 +21,7 @@ from mbolp.config import (
     load_sort_rules,
     usertech_has_inline_commands,
 )
-from mbolp.paths import Layout, default_layout
+from mbolp.paths import Layout, default_layout, require_kops
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +43,7 @@ class ExtractResult:
 
 
 def extract_usertech(
-    kops: Path | str,
+    kops: Path | str | None = None,
     output: Path | str | None = None,
     *,
     sorted_output: Path | str | None = None,
@@ -51,6 +51,8 @@ def extract_usertech(
     layout: Layout | None = None,
 ) -> ExtractResult:
     """Scan ``kops`` recursively and write UserTech XML under ``output``.
+
+    ``kops`` is required. Pass it here, or set top-level MasterConfig ``Kops``.
 
     Two trees are written:
 
@@ -61,7 +63,7 @@ def extract_usertech(
        ``NoDelivery`` buckets (XML files only, no versioned package folders).
     """
     workspace = layout or default_layout()
-    source = Path(kops)
+    source = require_kops(kops, layout=workspace)
     target = Path(output) if output is not None else workspace.usertechs
     sorted_target = _resolve_sorted_output(output, sorted_output, workspace)
     mapping = Path(config) if config is not None else workspace.config

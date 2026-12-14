@@ -1,12 +1,18 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
+
+import pytest
 
 from mbolp.config import (
     classify_usertech_bucket,
     iter_nonprocess_xmls,
+    load_build_settings,
+    load_conversion_settings,
     load_master_config,
     load_pipeline_options,
+    load_settings,
     load_sort_rules,
     mapping_rows_for,
     nonprocess_usertechs,
@@ -15,7 +21,7 @@ from mbolp.config import (
     usertech_key,
     usertech_version,
 )
-from mbolp.paths import Layout, default_layout, repo_root
+from mbolp.paths import Layout, default_layout, repo_root, require_kops
 
 
 class TestPaths:
@@ -30,10 +36,11 @@ class TestPaths:
         assert layout.sorted_ertc == root / "work" / "04_SortedTechnologyXML"
         assert layout.docs == root / "work" / "05_docs"
         assert layout.source == root / "work" / "06_Source"
+        assert layout.kops is None
 
     def test_layout_from_root(self, tmp_path: Path) -> None:
         layout = Layout.from_root(tmp_path)
-        assert layout.kops == tmp_path / "work" / "kops"
+        assert layout.kops is None
         assert layout.usertechs == tmp_path / "work" / "01_UserTechs"
         assert layout.sorted_usertechs == tmp_path / "work" / "02_SortedUserTechs"
         assert layout.ertc == tmp_path / "work" / "03_TechnologyXML"
@@ -41,6 +48,143 @@ class TestPaths:
         assert layout.docs == tmp_path / "work" / "05_docs"
         assert layout.source == tmp_path / "work" / "06_Source"
         assert layout.pptx_template == tmp_path / "config" / "MBOLP.potx"
+
+    def test_layout_reads_folder_settings(self, tmp_path: Path) -> None:
+        config_dir = tmp_path / "config"
+        config_dir.mkdir()
+        (config_dir / "MasterConfig.json").write_text(
+            json.dumps(
+                {
+                    "FolderSettings": {
+                        "UserTechs": "out/usertech",
+                        "Docs": "reports",
+                        "PptxTemplate": "templates/deck.potx",
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        layout = Layout.from_root(tmp_path)
+        assert layout.kops is None
+        assert layout.usertechs == tmp_path / "out" / "usertech"
+        assert layout.docs == tmp_path / "reports"
+        assert layout.pptx_template == tmp_path / "templates" / "deck.potx"
+        assert layout.ertc == tmp_path / "work" / "03_TechnologyXML"
+
+    def test_layout_reads_input_data(self, tmp_path: Path) -> None:
+        config_dir = tmp_path / "config"
+        config_dir.mkdir()
+        (config_dir / "MasterConfig.json").write_text(
+            json.dumps(
+                {
+                    "InputData": {
+                        "KUKAUserTechKopPackagesRootPath": "daily/bundle",
+                        "MBOLPTargetPath": "out/mbolp",
+                    },
+                    "Settings": {
+                        "KopExtraction": {"Kops": "ignored/kops"},
+                        "DefaultFolders": {"Source": "work/06_Source"},
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        layout = Layout.from_root(tmp_path)
+        assert layout.kops == tmp_path / "daily" / "bundle"
+        assert layout.source == tmp_path / "out" / "mbolp"
+
+    def test_layout_reads_settings_object(self, tmp_path: Path) -> None:
+        config_dir = tmp_path / "config"
+        config_dir.mkdir()
+        (config_dir / "MasterConfig.json").write_text(
+            json.dumps(
+                {
+                    "Settings": {
+                        "KopExtraction": {"Kops": "daily/bundle"},
+                        "DefaultFolders": {
+                            "UserTechs": "out/usertech",
+                            "Docs": "reports",
+                        },
+                        "Documentation": {
+                            "PptxTemplate": "templates/deck.potx",
+                        },
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        layout = Layout.from_root(tmp_path)
+        assert layout.kops == tmp_path / "daily" / "bundle"
+        assert layout.usertechs == tmp_path / "out" / "usertech"
+        assert layout.docs == tmp_path / "reports"
+        assert layout.pptx_template == tmp_path / "templates" / "deck.potx"
+        assert layout.ertc == tmp_path / "work" / "03_TechnologyXML"
+
+    def test_layout_from_config_path(self, tmp_path: Path) -> None:
+        config_dir = tmp_path / "config"
+        config_dir.mkdir()
+        config = config_dir / "MasterConfig.json"
+        config.write_text(
+            json.dumps({"Kops": "bundle"}),
+            encoding="utf-8",
+        )
+        layout = Layout.from_root(config=config)
+        assert layout.root == tmp_path
+        assert layout.config == config
+        assert layout.kops == tmp_path / "bundle"
+
+    def test_layout_reads_top_level_kops(self, tmp_path: Path) -> None:
+        config_dir = tmp_path / "config"
+        config_dir.mkdir()
+        (config_dir / "MasterConfig.json").write_text(
+            json.dumps(
+                {
+                    "Kops": "daily/bundle",
+                    "FolderSettings": {"Kops": "ignored/kops"},
+                }
+            ),
+            encoding="utf-8",
+        )
+        layout = Layout.from_root(tmp_path)
+        assert layout.kops == tmp_path / "daily" / "bundle"
+
+    def test_layout_folder_settings_kops_fallback(self, tmp_path: Path) -> None:
+        config_dir = tmp_path / "config"
+        config_dir.mkdir()
+        (config_dir / "MasterConfig.json").write_text(
+            json.dumps({"FolderSettings": {"Kops": "legacy/kops"}}),
+            encoding="utf-8",
+        )
+        layout = Layout.from_root(tmp_path)
+        assert layout.kops == tmp_path / "legacy" / "kops"
+
+    def test_layout_absolute_kops(self, tmp_path: Path) -> None:
+        kops = tmp_path / "elsewhere" / "kops"
+        config = tmp_path / "recipe.json"
+        config.write_text(
+            json.dumps({"Kops": str(kops)}),
+            encoding="utf-8",
+        )
+        layout = Layout.from_root(config=config)
+        assert layout.root == tmp_path
+        assert layout.kops == kops
+
+    def test_layout_source_from_default_folders(self, tmp_path: Path) -> None:
+        config_dir = tmp_path / "config"
+        config_dir.mkdir()
+        (config_dir / "MasterConfig.json").write_text(
+            json.dumps({"Settings": {"DefaultFolders": {"Source": "legacy/source"}}}),
+            encoding="utf-8",
+        )
+        layout = Layout.from_root(tmp_path)
+        assert layout.source == tmp_path / "legacy" / "source"
+
+    def test_require_kops_uses_layout_then_argument(self, tmp_path: Path) -> None:
+        layout = Layout.from_root(tmp_path)
+        override = tmp_path / "cli-kops"
+        assert require_kops(override, layout=layout) == override
+        with pytest.raises(ValueError, match="KOP folder is required"):
+            require_kops(layout=layout)
 
 
 class TestUserTechKey:
@@ -60,23 +204,130 @@ class TestMasterConfig:
         options = load_pipeline_options()
         assert options.include_user_xml_without_inline_commands is False
 
-    def test_pipeline_options_read_global_settings(self, tmp_path: Path) -> None:
-        import json
-
+    def test_pipeline_options_read_kop_extraction_settings(
+        self, tmp_path: Path
+    ) -> None:
         config = tmp_path / "MasterConfig.json"
         config.write_text(
             json.dumps(
                 {
-                    "GlobalSettings": {
-                        "IncludeUserXmlWithoutInlineCommands": True,
+                    "Settings": {
+                        "KopExtraction": {
+                            "IncludeUserXmlWithoutInlineCommands": True,
+                        }
                     },
-                    "UserTechProcessMapping": [],
+                    "KukaUserTechProcessMapping": [],
                 }
             ),
             encoding="utf-8",
         )
         options = load_pipeline_options(config)
         assert options.include_user_xml_without_inline_commands is True
+
+    def test_pipeline_options_read_legacy_kop_extraction_settings(
+        self, tmp_path: Path
+    ) -> None:
+        config = tmp_path / "MasterConfig.json"
+        config.write_text(
+            json.dumps(
+                {
+                    "KopExtractionSettings": {
+                        "IncludeUserXmlWithoutInlineCommands": True,
+                    },
+                    "KukaUserTechProcessMapping": [],
+                }
+            ),
+            encoding="utf-8",
+        )
+        options = load_pipeline_options(config)
+        assert options.include_user_xml_without_inline_commands is True
+
+    def test_conversion_settings_load_from_master_config(self) -> None:
+        settings = load_conversion_settings()
+        assert settings.require_process_code is True
+        assert settings.kfdx_folder is None
+        assert settings.default_point_gap == "10"
+        assert settings.default_icon == "I_GbfPCA_ADH"
+        assert settings.default_udf_type == "DCMWld_CAR_Point"
+
+    def test_conversion_settings_read_section(self, tmp_path: Path) -> None:
+        config = tmp_path / "MasterConfig.json"
+        config.write_text(
+            json.dumps(
+                {
+                    "Settings": {
+                        "TechnologyConversion": {
+                            "RequireProcessCode": False,
+                            "KfdxFolder": "MB",
+                            "DefaultPointGap": "5",
+                            "DefaultIcon": "I_Custom",
+                            "DefaultUdfType": "CUSTOM_UDF",
+                        }
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        settings = load_conversion_settings(config)
+        assert settings.require_process_code is False
+        assert settings.kfdx_folder == "MB"
+        assert settings.default_point_gap == "5"
+        assert settings.default_icon == "I_Custom"
+        assert settings.default_udf_type == "CUSTOM_UDF"
+
+    def test_settings_load_from_master_config(self) -> None:
+        settings = load_settings()
+        assert settings.build.steps == ("extract", "convert", "source", "docs")
+        assert settings.v5_actions.include_v5 is False
+        assert settings.v5_actions.existing_task == "keep"
+        assert settings.documentation.write_powerpoint is True
+        assert settings.kop_extraction.include_user_xml_without_inline_commands is False
+        assert settings.technology_conversion.require_process_code is True
+        assert load_build_settings().steps == settings.build.steps
+
+    def test_settings_read_nested_object(self, tmp_path: Path) -> None:
+        config = tmp_path / "MasterConfig.json"
+        config.write_text(
+            json.dumps(
+                {
+                    "Settings": {
+                        "Build": {"Steps": ["extract", "convert"]},
+                        "V5Actions": {
+                            "IncludeV5": True,
+                            "ExistingTask": "delete-task",
+                        },
+                        "Documentation": {"WritePowerPoint": False},
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        settings = load_settings(config)
+        assert settings.build.steps == ("extract", "convert")
+        assert settings.v5_actions.include_v5 is True
+        assert settings.v5_actions.existing_task == "delete-task"
+        assert settings.documentation.write_powerpoint is False
+
+    def test_settings_read_legacy_build_section(self, tmp_path: Path) -> None:
+        config = tmp_path / "MasterConfig.json"
+        config.write_text(
+            json.dumps(
+                {
+                    "BuildSettings": {
+                        "Steps": ["extract", "convert"],
+                        "IncludeV5": True,
+                        "ExistingTask": "delete-task",
+                        "WritePowerPoint": False,
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        settings = load_settings(config)
+        assert settings.build.steps == ("extract", "convert")
+        assert settings.v5_actions.include_v5 is True
+        assert settings.v5_actions.existing_task == "delete-task"
+        assert settings.documentation.write_powerpoint is False
 
     def test_split_sections_join_on_process_code(self) -> None:
         maps = load_master_config()
@@ -91,6 +342,8 @@ class TestMasterConfig:
         glue = next(row for row in maps.rows if row.procs == ["K410"])
         assert glue.tk == "KLB"
         assert glue.tag_group_name == "Gluing1K"
+        assert glue.new_tag_group is True
+        assert glue.add_tag_name is True
         assert maps.icon_map["iiQKA.ServoGunExternalControl"] == "I_DNBIgpSpotWeld"
         lsr = next(row for row in maps.rows if row.procs == ["L524"])
         assert lsr.tk is None

@@ -1,8 +1,9 @@
 """Run MBOLP steps one at a time or as a build.
 
 Each name in :data:`STEPS` is also a ``python -m mbolp`` subcommand and a
-numbered example under ``examples/``. :func:`build` is the combined script
-(extract, convert, source, docs; V5 steps opt-in).
+numbered example under ``examples/local`` and ``examples/json``.
+:func:`build` is the combined script (extract, convert, source, docs;
+V5 steps opt-in).
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from mbolp.config import Settings, load_settings
 from mbolp.paths import Layout, default_layout
 from mbolp.report.document import document_xmls
 from mbolp.steps.convert import convert_usertech_to_ertc
@@ -25,9 +27,9 @@ STEPS = (
     "extract",
     "convert",
     "source",
+    "docs",
     "v5-process",
     "v5-nonprocess",
-    "docs",
 )
 
 DEFAULT_BUILD_STEPS = ("extract", "convert", "source", "docs")
@@ -49,12 +51,27 @@ def run_steps(
     *,
     kops: Path | str | None = None,
     layout: Layout | None = None,
-    existing_task: str = "keep",
+    existing_task: str | None = None,
     pptx_template: Path | str | None = None,
     skip_v5: bool = False,
+    write_powerpoint: bool | None = None,
 ) -> BuildResult:
-    """Run named steps in order. Unknown names are errors."""
+    """Run named steps in order. Unknown names are errors.
+
+    Omitted ``kops`` comes from ``InputData.KUKAUserTechKopPackagesRootPath``.
+    The assemble step writes ``InputData.MBOLPTargetPath``. Omitted
+    ``existing_task``, ``pptx_template``, and ``write_powerpoint`` come
+    from ``Settings.V5Actions``, ``Settings.Documentation``, and
+    ``Settings.DefaultFolders``.
+    """
     workspace = layout or default_layout()
+    settings = load_settings(workspace.config)
+    task = settings.v5_actions.existing_task if existing_task is None else existing_task
+    write = (
+        settings.documentation.write_powerpoint
+        if write_powerpoint is None
+        else write_powerpoint
+    )
     result = BuildResult()
     for step in steps:
         name = step.strip().casefold()
@@ -71,11 +88,12 @@ def run_steps(
                 name,
                 workspace,
                 kops=kops,
-                existing_task=existing_task,
+                existing_task=task,
                 pptx_template=pptx_template,
+                write_powerpoint=write,
             )
             result.steps.append(name)
-        except (FileNotFoundError, RuntimeError, TypeError, ValueError, OSError) as exc:
+        except (RuntimeError, TypeError, ValueError, OSError) as exc:
             message = f"Step {name}: {exc}"
             logger.exception(message)
             result.errors.append(message)
@@ -87,20 +105,58 @@ def build(
     *,
     kops: Path | str | None = None,
     layout: Layout | None = None,
-    include_v5: bool = False,
-    existing_task: str = "keep",
+    include_v5: bool | None = None,
+    existing_task: str | None = None,
     pptx_template: Path | str | None = None,
+    steps: Sequence[str] | None = None,
+    write_powerpoint: bool | None = None,
 ) -> BuildResult:
-    """Build script: extract, convert, source, document. V5 steps are opt-in."""
-    steps: tuple[str, ...] = STEPS if include_v5 else DEFAULT_BUILD_STEPS
+    """Build from MasterConfig. V5 steps follow ``Settings.V5Actions`` unless overridden."""
+    workspace = layout or default_layout()
+    settings = load_settings(workspace.config)
+    chosen = _resolve_build_steps(settings, steps=steps, include_v5=include_v5)
     return run_steps(
-        steps,
+        chosen,
         kops=kops,
-        layout=layout,
+        layout=workspace,
         existing_task=existing_task,
         pptx_template=pptx_template,
-        skip_v5=not include_v5,
+        write_powerpoint=write_powerpoint,
     )
+
+
+def _resolve_build_steps(
+    settings: Settings,
+    *,
+    steps: Sequence[str] | None,
+    include_v5: bool | None,
+) -> tuple[str, ...]:
+    explicit = steps is not None
+    if explicit:
+        chosen = tuple(str(item).strip() for item in steps if str(item).strip())
+    elif settings.build.steps:
+        chosen = settings.build.steps
+    else:
+        chosen = DEFAULT_BUILD_STEPS
+    add_v5 = include_v5
+    if add_v5 is None:
+        add_v5 = False if explicit else settings.v5_actions.include_v5
+    if add_v5:
+        return _with_v5_steps(chosen)
+    if include_v5 is False:
+        return tuple(name for name in chosen if not name.startswith("v5-"))
+    return chosen
+
+
+def _with_v5_steps(steps: Sequence[str]) -> tuple[str, ...]:
+    chosen = list(steps)
+    for name in STEPS:
+        if name.startswith("v5-") and name not in chosen:
+            if "docs" in chosen:
+                chosen.insert(chosen.index("docs"), name)
+            else:
+                chosen.append(name)
+    return tuple(chosen)
 
 
 def _run_one(
@@ -110,11 +166,11 @@ def _run_one(
     kops: Path | str | None,
     existing_task: str,
     pptx_template: Path | str | None,
+    write_powerpoint: bool,
 ) -> object:
     if name == "extract":
-        source = Path(kops) if kops is not None else layout.kops
         return extract_usertech(
-            source,
+            kops,
             layout.usertechs,
             sorted_output=layout.sorted_usertechs,
             layout=layout,
@@ -131,5 +187,9 @@ def _run_one(
     if name == "v5-nonprocess":
         return create_nonprocess_actions(layout=layout, existing_task=existing_task)
     if name == "docs":
-        return document_xmls(layout=layout, template=pptx_template)
+        return document_xmls(
+            layout=layout,
+            template=pptx_template,
+            write_powerpoint=write_powerpoint,
+        )
     raise ValueError(name)

@@ -11,11 +11,35 @@ All notable changes to pyertcactions are recorded here.
 
 ### Changed
 
+- Default pipeline examples are extract, convert, assemble, then document
+  (`examples/local/01_extract_usertech.py` … `04_document_xmls.py`). V5
+  process and non-process examples are optional
+  (`05_create_v5_process_actions.py`, `06_create_v5_nonprocess_actions.py`)
+  and are not in the default build.
+- One `examples/` folder with `local/` (`folders.py`) and `json/`
+  (`Layout.from_root(config=config/MasterConfig.json)`). JSON scripts
+  pass that file and do not call `default_layout()`.
+- `InputData.KUKAUserTechKopPackagesRootPath` is the required KOP input
+  (DailyBundle or other `.kop` folder). `InputData.MBOLPTargetPath` is the
+  assembled package. `Settings.DefaultFolders` holds intermediate work
+  folders. `Kops` and `DefaultFolders.Source` remain loader fallbacks.
+- MasterConfig knobs live in a `Settings` object:
+  `KopExtraction`, `TechnologyConversion`, `DefaultFolders`, `Build`,
+  `V5Actions`, and `Documentation`. Previous top-level names
+  (`KopExtractionSettings`, `ConversionSettings`, `FolderSettings`,
+  `BuildSettings`, `Kops`) remain loader fallbacks.
+- `InputData` sits next to `Settings`. `KUKAUserTechKopPackagesRootPath`
+  is the required KOP input (was `Kops`). `MBOLPTargetPath` is the
+  assembled MBOLP package (was `DefaultFolders.Source` / `work/06_Source`).
 - `config/MasterConfig.json` splits UserTech rows into
-  `UserTechProcessMapping`, `ProcessCodeTagGroupMapping` (ProcessCode, TagGroupName,
+  `KukaUserTechProcessMapping`, `ProcessCodeTagGroupMapping` (ProcessCode, TagGroupName,
   NewTagGroup, AddTagName), and `ProcessTechnologyCodeMapping` (ProcessCode,
   TechnologyCode). `IncludeUserXmlWithoutInlineCommands` lives in
-  `GlobalSettings`.
+  `Settings.KopExtraction`. Convert reads `Settings.TechnologyConversion`
+  (RequireProcessCode, KfdxFolder, DefaultPointGap, DefaultIcon,
+  DefaultUdfType) and uses `NewTagGroup` / `AddTagName` from
+  `ProcessCodeTagGroupMapping`. Sort rules live in `KukaUserTechSorting`.
+  `python -m mbolp build` runs `Settings`.
 - Docs summary slides: "KUKA UserTech packages with process mapping" and
   "KUKA UserTech packages without process mapping". Process columns are
   Process Code, Tech code, Taggroup name, and Technology file. Non-process
@@ -25,17 +49,17 @@ All notable changes to pyertcactions are recorded here.
 ### Added
 
 - `work/06_Source` snapshot (`python -m mbolp source`,
-  `examples/06_assemble_source.py`) copies MasterConfig, UserTech XML, and
+  `examples/local/03_assemble_source.py`) copies MasterConfig, UserTech XML, and
   Technology XML into one folder. Default build includes this step.
 - Docs write a summary page plus per-technology tables of ActionCommands
   (process ERTC) and inline forms (non-process UserTech), including PROC,
   TK, tag groups, and icon.
-- Step 4 `v5-nonprocess` creates one V5 RobotTask per non-process UserTech
+- Optional `v5-nonprocess` creates one V5 RobotTask per non-process UserTech
   XML and one operation plus generic action per teachable inline form.
   `plan_usertech_xml` is COM-free; live write uses `actions_for_planned_tasks`.
-- Numbered work folders for examples 01-05, shared in `examples/folders.py`
-  and `Layout`: `01_UserTechs`, `02_SortedUserTechs`, `03_TechnologyXML`,
-  `04_SortedTechnologyXML`, `05_docs`.
+- Numbered work folders, shared in `examples/local/folders.py` and `Layout`:
+  `01_UserTechs`, `02_SortedUserTechs`, `03_TechnologyXML`,
+  `04_SortedTechnologyXML`, `05_docs`, `06_Source`.
 - Convert writes a second tree, `work/04_SortedTechnologyXML`, with the
   same `Technology#*.xml` files flattened (no package folders).
 - `IncludeUserXmlWithoutInlineCommands` in `MasterConfig.json` (default
@@ -43,21 +67,24 @@ All notable changes to pyertcactions are recorded here.
   is copied into SortedUserTechs and converted to ERTC.
 - Extract writes a second tree, `work/02_SortedUserTechs`, with flat
   `Kuka` / `MB` / `NoProcCode` / `NoDelivery` folders. Classification
-  uses `SortedUserTechs` in `config/MasterConfig.json` (process code plus
+  uses `KukaUserTechSorting` in `config/MasterConfig.json` (process code plus
   `iiQKA`/`MB_` name match; `MB_BaseProject` is `NoDelivery`).
 - PowerPoint docs accept a `.potx` or `.pptx` template (`--template`,
   `document_xmls(template=...)`, `config/MBOLP.potx` when that file exists).
 - MBOLP pipeline: extract UserTech from `.kop` files, convert to ERTC
-  Technology XML, write V5 process actions, write V5 non-process UserTech
-  actions, and document the XML. Each step is a numbered example
-  (`examples/01_extract_usertech.py` … `05_document_xmls.py`) and a
-  `python -m mbolp <step>` command. `examples/build_mbolp.py` and
+  Technology XML, assemble source files, and document the XML. Each
+  default step is a numbered example (`examples/local/01_extract_usertech.py`,
+  `02_convert_ertc.py`, `03_assemble_source.py`, `04_document_xmls.py`)
+  and a `python -m mbolp <step>` command. V5 process and non-process
+  actions are optional (`examples/local/05_create_v5_process_actions.py`,
+  `06_create_v5_nonprocess_actions.py`). `examples/local/build_mbolp.py` and
   `python -m mbolp build` run extract, convert, source, and docs together
   (`--v5` adds the DELMIA steps). Mapping lives in
   `config/MasterConfig.json`. Generated output stays under `work/`.
 - Configurable handling of an existing RobotTask: keep it, remove all
   operations, or delete and recreate the task (`ExistingTaskAction`,
-  `--existing-task`, `EXISTING_TASK` in `examples/create_actions.py`).
+  `--existing-task`, `EXISTING_TASK` in
+  `examples/local/05_create_v5_process_actions.py`).
 - Catalog motion tags in the document TagList are named after the process
   code and get a `PROC` attribute (`UserRefProperties`) with that process
   code.

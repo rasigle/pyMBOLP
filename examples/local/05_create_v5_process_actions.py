@@ -1,8 +1,7 @@
-"""Step 3: create V5 process actions from ERTC Technology#*.xml.
+"""Optional: create V5 process actions from ERTC Technology#*.xml.
 
-Testing helper: ``examples/create_actions.py`` does the same job with a
-folder constant. Folders: ``examples/folders.py``. Same step:
-``python -m mbolp v5-process``. Needs an open DELMIA CATProcess.
+Not part of the default pipeline. Folders: ``examples/local/folders.py``.
+Same step: ``python -m mbolp v5-process``. Needs an open DELMIA CATProcess.
 """
 
 from __future__ import annotations

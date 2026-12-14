@@ -1,6 +1,6 @@
 """Step 2: create ERTC Technology#*.xml from extracted UserTech XML.
 
-Folders: ``examples/folders.py``. Same step: ``python -m mbolp convert``.
+Folders: ``examples/local/folders.py``. Same step: ``python -m mbolp convert``.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ def main() -> int:
             config=CONFIG,
             layout=LAYOUT,
         )
-    except (FileNotFoundError, OSError) as exc:
+    except OSError as exc:
         print(exc, file=sys.stderr)
         return 1
     print(result)

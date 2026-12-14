@@ -1,4 +1,4 @@
-"""Assemble a source folder with the project XML and mapping files."""
+"""Step 3: assemble a source folder with the project XML and mapping files."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ def assemble_source_folder(
 ) -> SourceResult:
     """Copy UserTech XML, Technology XML, and MasterConfig into one folder.
 
-    Default destination is ``work/06_Source``:
+    Default destination is ``InputData.MBOLPTargetPath`` (``work/06_Source``):
 
     * ``MasterConfig.json``
     * ``UserTechs/`` (versioned extract)
@@ -82,7 +82,9 @@ def _assert_safe_output(dest: Path, layout: Layout) -> None:
         layout.kops,
     )
     for path in blocked:
-        if path.exists() and resolved == path.resolve():
+        if path is None or not path.exists():
+            continue
+        if resolved == path.resolve():
             raise ValueError(f"Refusing to replace {path} with the source snapshot.")
 
 

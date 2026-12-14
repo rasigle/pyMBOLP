@@ -1,6 +1,7 @@
 """Step 1: extract KUKA UserTech XML from a folder of ``.kop`` files.
 
-Folders: ``examples/folders.py``. Same step: ``python -m mbolp extract --kops PATH``.
+Folders: ``examples/local/folders.py``. Same step: ``python -m mbolp extract --kops PATH``
+or set ``InputData.KUKAUserTechKopPackagesRootPath``.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ def main() -> int:
             sorted_output=SORTED_USERTECHS,
             layout=LAYOUT,
         )
-    except (FileNotFoundError, OSError) as exc:
+    except OSError as exc:
         print(exc, file=sys.stderr)
         return 1
     print(

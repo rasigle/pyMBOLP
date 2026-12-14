@@ -10,7 +10,7 @@ from typing import Any
 
 from pymercedes.mb_olp import ConvertResult, KukaToErtcConverter
 
-from mbolp.config import load_pipeline_options
+from mbolp.config import load_conversion_settings, load_pipeline_options
 from mbolp.paths import Layout, default_layout
 from mbolp.steps.extract import copy_flat_xml
 
@@ -55,18 +55,19 @@ def convert_usertech_to_ertc(
     sorted_output: Path | str | None = None,
     config: Path | str | None = None,
     layout: Layout | None = None,
-    require_process_code: bool = True,
+    require_process_code: bool | None = None,
     require_inline_forms: bool | None = None,
 ) -> ConvertStepResult:
     """Convert a UserTech tree with ``KukaToErtcConverter.convert_directory``.
 
-    ``MasterConfig.json`` is the mapping. Process packages write
-    ``Technology#{proc}.xml`` under the same relative path. A second folder
-    holds the same files flat (filename only). Packages without a process
-    code are skipped here and handled by the non-process V5 step.
+    ``MasterConfig.json`` is the mapping and
+    ``Settings.TechnologyConversion``. Process packages write
+    ``Technology#{proc}.xml`` under the same relative path. A
+    second folder holds the same files flat (filename only). Packages without
+    a process code are skipped here and handled by the non-process V5 step.
     UserTech files without inline commands are skipped unless
     ``IncludeUserXmlWithoutInlineCommands`` is true in MasterConfig
-    ``GlobalSettings``.
+    ``Settings.KopExtraction``.
     """
     workspace = layout or default_layout()
     source = Path(usertechs) if usertechs is not None else workspace.usertechs
@@ -78,18 +79,30 @@ def convert_usertech_to_ertc(
     if not mapping.is_file():
         raise FileNotFoundError(f"MasterConfig not found: {mapping}")
     options = load_pipeline_options(mapping)
+    settings = load_conversion_settings(mapping)
     skip_without_inline = (
         not options.include_user_xml_without_inline_commands
         if require_inline_forms is None
         else require_inline_forms
     )
+    process_code = (
+        settings.require_process_code
+        if require_process_code is None
+        else require_process_code
+    )
     target.mkdir(parents=True, exist_ok=True)
-    converter = KukaToErtcConverter()
+    converter = KukaToErtcConverter(
+        kfdx_folder=settings.kfdx_folder,
+        default_point_gap=settings.default_point_gap,
+        default_icon=settings.default_icon,
+        default_udf_type=settings.default_udf_type,
+    )
     inner = converter.convert_directory(
         source,
         output_dir=target,
         mapping=mapping,
-        require_process_code=require_process_code,
+        kfdx_folder=settings.kfdx_folder,
+        require_process_code=process_code,
         require_inline_forms=skip_without_inline,
     )
     logger.info("Converted UserTech under %s: %s", source, inner)

@@ -4,10 +4,9 @@
 
 Build pipeline for Mercedes-Benz Offline Programming (OLP) package MBOLP.
 
-Input data is a set of KUKA `.kop` files. UserTech XML files are extracted, converted to ERTC `Technology#*.xml` and assembled in a specific directory layout.
-
-For testing purposes V5 actions can be created in V5., and document
-the result.
+Input data is a set of KUKA `.kop` files. UserTech XML files are extracted,
+converted to ERTC `Technology#*.xml`, assembled into a source folder, and
+documented. V5 actions can be created in DELMIA for testing; they are optional.
 
 ## Requirements
 - Python 3.11 or later. 
@@ -18,40 +17,91 @@ the result.
 
 | Step | What it does | Call it alone |
 | --- | --- | --- |
-| 1 `extract` | UserTech XML extraction from a set of `.kop` files<br>Two folder sets are created:<br>1. folders per UserTech application<br>2. directly sorted into `Kuka` / `MB` / `NoProcCode` / `NoDelivery` | `examples/01_extract_usertech.py` or `python -m mbolp extract --kops PATH` |
-| 2 `convert` | ERTC `Technology#*.xml` into `work/03_TechnologyXML` and a flat `work/04_SortedTechnologyXML` | `examples/02_convert_ertc.py` or `python -m mbolp convert` |
-| 3 `assemble` | Copy UserTech XML, Technology XML, and MasterConfig into `work/06_Source` | `examples/06_assemble_source.py` or `python -m mbolp source` |
-| 4 `document` | Markdown and PowerPoint summary of PROC codes, ActionCommands, and inline forms | `examples/05_document_xmls.py` or `python -m mbolp docs` |
+| 1 `extract` | UserTech XML extraction from a set of `.kop` files<br>Two folder sets are created:<br>1. folders per UserTech application<br>2. directly sorted into `Kuka` / `MB` / `NoProcCode` / `NoDelivery` | `examples/local/01_extract_usertech.py`, `examples/json/01_extract_usertech.py`, or `python -m mbolp extract --kops PATH` |
+| 2 `convert` | ERTC `Technology#*.xml` into `work/03_TechnologyXML` and a flat `work/04_SortedTechnologyXML` | `examples/local/02_convert_ertc.py`, `examples/json/02_convert_ertc.py`, or `python -m mbolp convert` |
+| 3 `assemble` | Copy UserTech XML, Technology XML, and MasterConfig into `work/06_Source` | `examples/local/03_assemble_source.py`, `examples/json/03_assemble_source.py`, or `python -m mbolp source` |
+| 4 `document` | Markdown and PowerPoint summary of PROC codes, ActionCommands, and inline forms | `examples/local/04_document_xmls.py`, `examples/json/04_document_xmls.py`, or `python -m mbolp docs` |
 
+V5 steps are optional and are not in the default pipeline. They need an open DELMIA CATProcess.
 
-| 3 `v5-process` | V5 tasks from process Technology XML (needs DELMIA) | `examples/03_create_v5_process_actions.py` or `python -m mbolp v5-process` |
-| 4 `v5-nonprocess` | One V5 RobotTask per non-process UserTech XML; one action per inline form (needs DELMIA) | `examples/04_create_v5_nonprocess_actions.py` or `python -m mbolp v5-nonprocess` |
+| Optional | What it does | Call it alone |
+| --- | --- | --- |
+| `v5-process` | V5 tasks from process Technology XML | `examples/local/05_create_v5_process_actions.py`, `examples/json/05_create_v5_process_actions.py`, or `python -m mbolp v5-process` |
+| `v5-nonprocess` | One V5 RobotTask per non-process UserTech XML; one action per inline form | `examples/local/06_create_v5_nonprocess_actions.py`, `examples/json/06_create_v5_nonprocess_actions.py`, or `python -m mbolp v5-nonprocess` |
 
-Work folders for examples 01-06 live in `examples/folders.py` (and on
-`Layout`). Point `KOP_FOLDER` there at a DailyBundle or `work/kops`.
-Generated XML stays under `work/` and is not committed.
+`examples/local/` uses `folders.py` for a local DailyBundle and PowerPoint
+template. `examples/json/` is the same scripts with
+`Layout.from_root(config=config/MasterConfig.json)`.
 
-`config/MasterConfig.json` holds `GlobalSettings` (including
-`IncludeUserXmlWithoutInlineCommands`, default `false`), the UserTech-to-process
-map (`UserTechProcessMapping`), tag-group definitions (`ProcessCodeTagGroupMapping`),
-process-to-technology codes (`ProcessTechnologyCodeMapping`), and sort rules
-(`SortedUserTechs`). Extend it as packages are added.
+`InputData` sits next to `Settings`. `KUKAUserTechKopPackagesRootPath` is
+the required DailyBundle input. `MBOLPTargetPath` is the assembled MBOLP
+package (the assemble step, default `work/06_Source`). `Settings.DefaultFolders`
+holds intermediate work folders. Generated XML stays under `work/` and is
+not committed.
+
+`config/MasterConfig.json` `Settings` holds `KopExtraction`
+(`IncludeUserXmlWithoutInlineCommands`), `TechnologyConversion` (process-code
+filter, kfdx folder, default point gap, icon, and UDF type),
+`DefaultFolders`, `Build` (step list), `V5Actions` (IncludeV5, ExistingTask),
+and `Documentation` (WritePowerPoint, PptxTemplate). Mapping tables
+(`KukaUserTechProcessMapping`, `ProcessCodeTagGroupMapping`,
+`ProcessTechnologyCodeMapping`) and sort rules (`KukaUserTechSorting`) stay
+beside `Settings` and `InputData`. Extend them as packages are added.
 
 ## Build everything at once
 
-The destination is one build that runs the whole chain:
+The destination is one build driven by MasterConfig:
 
 ```powershell
-uv run python examples/build_mbolp.py
-uv run python -m mbolp build --kops "D:\path\to\DailyBundle"
-uv run python -m mbolp build --kops "D:\path\to\DailyBundle" --v5
+uv run python -m mbolp build
+uv run python -m mbolp build --config config/MasterConfig.json
+uv run python -m mbolp build --v5
 ```
 
-The default build is extract, convert, source, and docs. V5 steps are opt-in
-(`INCLUDE_V5` in the example, or `--v5`) because they need an open DELMIA
-CATProcess.
+A MasterConfig JSON is enough to run the pipeline once
+`InputData.KUKAUserTechKopPackagesRootPath` points at a DailyBundle (or
+pass `--kops`). `Settings.Build.Steps` is the list (default extract,
+convert, source, docs). V5 steps are opt-in (`Settings.V5Actions.IncludeV5`
+or `--v5`) because they need an open DELMIA CATProcess. CLI flags override
+JSON when you pass them.
 
-Until that build is the daily path, run any subset:
+```json
+"InputData": {
+  "KUKAUserTechKopPackagesRootPath": "D:\\path\\to\\DailyBundle",
+  "MBOLPTargetPath": "work/06_Source"
+},
+"Settings": {
+  "KopExtraction": {
+    "IncludeUserXmlWithoutInlineCommands": false
+  },
+  "TechnologyConversion": {
+    "RequireProcessCode": true,
+    "DefaultPointGap": "10",
+    "DefaultIcon": "I_GbfPCA_ADH",
+    "DefaultUdfType": "DCMWld_CAR_Point"
+  },
+  "DefaultFolders": {
+    "UserTechs": "work/01_UserTechs",
+    "SortedUserTechs": "work/02_SortedUserTechs",
+    "TechnologyXML": "work/03_TechnologyXML",
+    "SortedTechnologyXML": "work/04_SortedTechnologyXML",
+    "Docs": "work/05_docs"
+  },
+  "Build": {
+    "Steps": ["extract", "convert", "source", "docs"]
+  },
+  "V5Actions": {
+    "IncludeV5": false,
+    "ExistingTask": "keep"
+  },
+  "Documentation": {
+    "WritePowerPoint": true,
+    "PptxTemplate": "config/MBOLP.potx"
+  }
+}
+```
+
+Run a subset from the command line:
 
 ```powershell
 uv run python -m mbolp extract --kops "D:\path\to\DailyBundle"
@@ -60,7 +110,10 @@ uv run python -m mbolp docs --template D:\path\to\brand.potx
 uv run python -m mbolp run --steps extract convert
 ```
 
-PowerPoint docs use `config/MBOLP.potx` when that file is present. Override it with `--template`, the `TEMPLATE` constant in `examples/05_document_xmls.py`, or `PPTX_TEMPLATE` in `examples/build_mbolp.py`. `.potx` and `.pptx` templates both work.
+PowerPoint docs use `Settings.Documentation.PptxTemplate`
+(`config/MBOLP.potx` by default) when that file is present. Override it
+with `--template` or the `TEMPLATE` constant in
+`examples/local/folders.py`. `.potx` and `.pptx` templates both work.
 
 ## Requirements
 
@@ -96,13 +149,12 @@ Without it, the docs step still writes `work/05_docs/xml_index.md`.
 
 | Folder | Step | Content |
 | --- | --- | --- |
-| `work/kops/` | input | Optional copy of `.kop` files |
 | `work/01_UserTechs/` | 1 | Extracted KUKA UserTech XML, same tree as `KSS9-MercedesPackages/...` |
 | `work/02_SortedUserTechs/` | 1 | Flat `Kuka` / `MB` / `NoProcCode` / `NoDelivery` copy of those XML files |
 | `work/03_TechnologyXML/` | 2 | ERTC `Technology#*.xml` from `MasterConfig.json` (directory mode) |
 | `work/04_SortedTechnologyXML/` | 2 | Same Technology XML files, flat |
-| `work/05_docs/` | 5 | Markdown and PowerPoint summary (PROC, TK, ActionCommands, inline forms) |
-| `work/06_Source/` | source | Snapshot of MasterConfig, UserTech XML, and Technology XML |
+| `work/05_docs/` | 4 | Markdown and PowerPoint summary (PROC, TK, ActionCommands, inline forms) |
+| `work/06_Source/` | 3 | Assembled MBOLP package (`InputData.MBOLPTargetPath`) |
 
 Do not commit DailyBundle KOPs or generated XML.
 
@@ -140,11 +192,11 @@ For each non-process UserTech XML (no ProcessCode in MasterConfig, and not
 
 ### Test a Technology folder in V5
 
-Edit the folder constant in `examples/create_actions.py`, start DELMIA with an
+Edit `TECHNOLOGY_XML` in `examples/local/folders.py`, start DELMIA with an
 open CATProcess, then:
 
 ```powershell
-uv run python examples/create_actions.py
+uv run python examples/local/05_create_v5_process_actions.py
 ```
 
 Select the robot when V5 prompts. Or pass the folder on the command line:
@@ -155,8 +207,8 @@ uv run python -m mbolp.actions --folder D:\path\to\Standard-Tech_KSS9
 
 When a RobotTask with the planned name already exists, the writer can keep it
 (the library default), remove all of its operations, or delete and recreate
-the task. Set `EXISTING_TASK` in `examples/create_actions.py`, or pass
-`--existing-task`:
+the task. Set `EXISTING_TASK` in
+`examples/local/05_create_v5_process_actions.py`, or pass `--existing-task`:
 
 ```powershell
 uv run python -m mbolp.actions --folder D:\path\to\Standard-Tech_KSS9 --existing-task delete-task

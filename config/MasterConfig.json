@@ -1,8 +1,45 @@
 {
-    "GlobalSettings": {
-        "IncludeUserXmlWithoutInlineCommands": false
+    "InputData": {
+        "KUKAUserTechKopPackagesRootPath": "",
+        "MBOLPTargetPath": "work/06_Source"
     },
-    "UserTechProcessMapping": [
+    "Settings": {
+        "KopExtraction": {
+            "IncludeUserXmlWithoutInlineCommands": false
+        },
+        "TechnologyConversion": {
+            "RequireProcessCode": true,
+            "KfdxFolder": "",
+            "DefaultPointGap": "10",
+            "DefaultIcon": "I_GbfPCA_ADH",
+            "DefaultUdfType": "DCMWld_CAR_Point"
+        },
+        "DefaultFolders": {
+            "UserTechs": "work/01_UserTechs",
+            "SortedUserTechs": "work/02_SortedUserTechs",
+            "TechnologyXML": "work/03_TechnologyXML",
+            "SortedTechnologyXML": "work/04_SortedTechnologyXML",
+            "Docs": "work/05_docs",
+            "XmlDelivery": "work/xml"
+        },
+        "Build": {
+            "Steps": [
+                "extract",
+                "convert",
+                "source",
+                "docs"
+            ]
+        },
+        "V5Actions": {
+            "IncludeV5": false,
+            "ExistingTask": "keep"
+        },
+        "Documentation": {
+            "WritePowerPoint": true,
+            "PptxTemplate": "config/MBOLP.potx"
+        }
+    },
+    "KukaUserTechProcessMapping": [
         {
             "UserTech": "iiQKA.ServoGunExternalControl",
             "ProcessCode": "212",
@@ -440,7 +477,7 @@
             "TechnologyCode": "SWM"
         }
     ],
-    "SortedUserTechs": {
+    "KukaUserTechSorting": {
         "KukaMatch": [
             "iiQKA",
             "iiQa"
