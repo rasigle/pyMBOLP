@@ -785,7 +785,7 @@ class TestSourceFolder:
     def test_copies_config_usertech_and_technology(self, tmp_path: Path) -> None:
         layout = Layout.from_root(tmp_path)
         layout.config.parent.mkdir(parents=True)
-        layout.config.write_text('{"UserTechs": []}', encoding="utf-8")
+        layout.config.write_text('{"UserTechProcessMapping": []}', encoding="utf-8")
         layout.usertechs.mkdir(parents=True)
         pkg = layout.usertechs / "KSS9-MercedesPackages" / "MB_ToolChange_9.0.0.23"
         pkg.mkdir(parents=True)

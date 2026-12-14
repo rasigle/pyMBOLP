@@ -124,12 +124,19 @@ class TestExtractUsertech:
         config.write_text(
             json.dumps(
                 {
-                    "IncludeUserXmlWithoutInlineCommands": True,
-                    "UserTechs": [
+                    "GlobalSettings": {
+                        "IncludeUserXmlWithoutInlineCommands": True,
+                    },
+                    "UserTechProcessMapping": [
                         {
                             "UserTech": "MB_Clinching",
                             "ProcessCode": "C110",
-                            "ProcessShortCode": "CL",
+                        }
+                    ],
+                    "ProcessTechnologyCodeMapping": [
+                        {
+                            "ProcessCode": "C110",
+                            "TechnologyCode": "CL",
                         }
                     ],
                     "SortedUserTechs": {"MBMatch": ["MB_"]},
@@ -223,8 +230,10 @@ class TestConvertUsertech:
         config.write_text(
             json.dumps(
                 {
-                    "IncludeUserXmlWithoutInlineCommands": True,
-                    "UserTechs": [],
+                    "GlobalSettings": {
+                        "IncludeUserXmlWithoutInlineCommands": True,
+                    },
+                    "UserTechProcessMapping": [],
                 }
             ),
             encoding="utf-8",

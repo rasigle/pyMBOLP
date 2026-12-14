@@ -1,4 +1,4 @@
-"""Load ``MasterConfig.json`` (the UserTech mapping used for the full process)."""
+"""Load ``MasterConfig.json`` (UserTech, tag-group, and technology mappings)."""
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ class SortRules:
 
 @dataclass(frozen=True, slots=True)
 class PipelineOptions:
-    """Top-level MasterConfig switches that apply across steps."""
+    """MasterConfig ``GlobalSettings`` switches that apply across steps."""
 
     include_user_xml_without_inline_commands: bool = False
 
@@ -57,16 +57,25 @@ def load_master_config(path: Path | str | None = None) -> UserTechMaps:
 
 
 def load_pipeline_options(path: Path | str | None = None) -> PipelineOptions:
-    """Load top-level MasterConfig flags, or the built-in defaults."""
+    """Load MasterConfig global settings, or the built-in defaults."""
     config_path = Path(path) if path is not None else default_layout().config
     if not config_path.is_file():
         return PipelineOptions()
     raw = json.loads(config_path.read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
         return PipelineOptions()
-    value = raw.get("IncludeUserXmlWithoutInlineCommands")
-    if value is None:
-        value = raw.get("include_user_xml_without_inline_commands")
+    settings = raw.get("GlobalSettings") or raw.get("Settings")
+    sources: list[Mapping[str, object]] = []
+    if isinstance(settings, Mapping):
+        sources.append(settings)
+    sources.append(raw)
+    value: object = None
+    for source in sources:
+        value = source.get("IncludeUserXmlWithoutInlineCommands")
+        if value is None:
+            value = source.get("include_user_xml_without_inline_commands")
+        if value is not None:
+            break
     return PipelineOptions(
         include_user_xml_without_inline_commands=_as_bool(value, False),
     )

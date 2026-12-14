@@ -1,98 +1,66 @@
 {
-    "IncludeUserXmlWithoutInlineCommands": false,
-    "UserTechs": [
+    "GlobalSettings": {
+        "IncludeUserXmlWithoutInlineCommands": false
+    },
+    "UserTechProcessMapping": [
         {
             "UserTech": "iiQKA.ServoGunExternalControl",
             "ProcessCode": "212",
-            "ProcessShortCode": "SWP",
-            "Icon": "I_DNBIgpSpotWeld",
-            "TagGroupName": "Spotweld"
+            "Icon": "I_DNBIgpSpotWeld"
         },
         {
             "UserTech": "iiQKA.ServoGunExternalControl",
             "ProcessCode": "232",
-            "ProcessShortCode": "SWP",
-            "Icon": "I_DNBIgpSpotWeld",
-            "TagGroupName": "Arplas"
+            "Icon": "I_DNBIgpSpotWeld"
         },
         {
             "UserTech": "MB_ServoGunAddOn",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": ""
         },
         {
             "UserTech": "iiQKA.ServoGunBasic",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": ""
         },
         {
             "UserTech": "iiQKA.ServoGunRoboSpin",
             "ProcessCode": "212-A",
-            "ProcessShortCode": "SWP",
-            "Icon": "I_DNBIgpSpotWeld",
-            "TagGroupName": "SpotweldAluminium"
+            "Icon": "I_DNBIgpSpotWeld"
         },
         {
             "UserTech": "MB_Gluing",
-            "ProcessCode": "K410",
-            "ProcessShortCode": "KLB",
-            "TagGroupName": "Gluing1K",
-            "NewTagGroup": true,
-            "AddTagName": true
+            "ProcessCode": "K410"
         },
         {
             "UserTech": "MB_Gluing",
-            "ProcessCode": "K450",
-            "ProcessShortCode": "KLB",
-            "TagGroupName": "Gluing2K",
-            "NewTagGroup": true,
-            "AddTagName": true
+            "ProcessCode": "K450"
         },
         {
             "UserTech": "MB_Gluing",
-            "ProcessCode": "K460",
-            "ProcessShortCode": "KLB",
-            "TagGroupName": "AssemblyGluing1K",
-            "NewTagGroup": true,
-            "AddTagName": true
+            "ProcessCode": "K460"
         },
         {
             "UserTech": "MB_Gluing",
-            "ProcessCode": "K470",
-            "ProcessShortCode": "KLB",
-            "TagGroupName": "AssemblyGluing2K",
-            "NewTagGroup": true,
-            "AddTagName": true
+            "ProcessCode": "K470"
         },
         {
             "UserTech": "MB_SelfPierceRiveting",
-            "ProcessCode": "S210",
-            "ProcessShortCode": "HSN",
-            "TagGroupName": "SolidPierceRiveting"
+            "ProcessCode": "S210"
         },
         {
             "UserTech": "MB_SelfPierceRiveting",
-            "ProcessCode": "S240",
-            "ProcessShortCode": "HSN",
-            "TagGroupName": "SolidPunchRiveting"
+            "ProcessCode": "S240"
         },
         {
             "UserTech": "MB_SelfPierceRiveting",
-            "ProcessCode": "S250",
-            "ProcessShortCode": "HSN",
-            "TagGroupName": "SelfPierceNut"
+            "ProcessCode": "S250"
         },
         {
             "UserTech": "MB_SelfPierceRiveting",
-            "ProcessCode": "S270",
-            "ProcessShortCode": "HSN",
-            "TagGroupName": "SelfPierceScrew"
+            "ProcessCode": "S270"
         },
         {
             "UserTech": "MB_Clinching",
             "ProcessCode": "C110",
-            "ProcessShortCode": "CL",
-            "TagGroupName": "ClinchingWithoutCutting",
             "InlineForms": {
                 "Init": {
                     "Time": "0.2"
@@ -101,241 +69,375 @@
         },
         {
             "UserTech": "MB_Clinching",
-            "ProcessCode": "C140",
-            "ProcessShortCode": "CL",
-            "TagGroupName": "ShearClinching"
+            "ProcessCode": "C140"
         },
         {
             "UserTech": "MB_Clinching",
-            "ProcessCode": "C170",
-            "ProcessShortCode": "CL",
-            "TagGroupName": "ClinchingWithPrehole"
+            "ProcessCode": "C170"
         },
         {
             "UserTech": "MB_ToolChange",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": ""
         },
         {
             "UserTech": "MB_FlowDrillFastening",
-            "ProcessCode": "D110",
-            "ProcessShortCode": "SR",
-            "TagGroupName": "FlowdrillWithPrehole"
+            "ProcessCode": "D110"
         },
         {
             "UserTech": "MB_FlowDrillFastening",
-            "ProcessCode": "D140",
-            "ProcessShortCode": "SR",
-            "TagGroupName": "FlowdrillWithoutPrehole"
+            "ProcessCode": "D140"
         },
         {
             "UserTech": "MB_StudWelding",
-            "ProcessCode": "78",
-            "ProcessShortCode": "SWB",
-            "TagGroupName": "StudWelding"
+            "ProcessCode": "78"
         },
         {
             "UserTech": "MB_Guidance2D",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": ""
         },
         {
             "UserTech": "MB_GuidanceStacking",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": ""
         },
         {
             "UserTech": "MB_PartPresent",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": ""
         },
         {
             "UserTech": "MB_GripperControlAir",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": ""
         },
         {
             "UserTech": "MB_BlindRivetingWeber",
-            "ProcessCode": "N310",
-            "ProcessShortCode": "SBM",
-            "TagGroupName": "BlindRivet"
+            "ProcessCode": "N310"
         },
         {
             "UserTech": "MB_AdjustingScrew",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": ""
         },
         {
             "UserTech": "MB_GuidanceBestFit",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": ""
         },
         {
             "UserTech": "MB_FormAndPierce",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": ""
         },
         {
             "UserTech": "MB_LsrBasic",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": ""
         },
         {
             "UserTech": "MB_LsrCleanTrumpf",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": ""
         },
         {
             "UserTech": "MB_LsrPressureWheel",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": ""
         },
         {
             "UserTech": "MB_LsrRemote",
-            "ProcessCode": "L524",
-            "ProcessShortCode": "",
-            "TagGroupName": "RobScan"
+            "ProcessCode": "L524"
         },
         {
             "UserTech": "MB_LsrRemote",
-            "ProcessCode": "L524-A",
-            "ProcessShortCode": "",
-            "TagGroupName": "RobScan Aluminium"
+            "ProcessCode": "L524-A"
         },
         {
             "UserTech": "MB_LsrRemote",
-            "ProcessCode": "L527",
-            "ProcessShortCode": "",
-            "TagGroupName": "ScanTec"
+            "ProcessCode": "L527"
         },
         {
             "UserTech": "MB_LsrRemote",
-            "ProcessCode": "L527-A",
-            "ProcessShortCode": "",
-            "TagGroupName": "ScanTec Aluminium"
+            "ProcessCode": "L527-A"
         },
         {
             "UserTech": "MB_LsrRemoteOCT",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": ""
         },
         {
             "UserTech": "MB_LsrScanTec",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": ""
         },
         {
             "UserTech": "MB_LsrTactile",
+            "ProcessCode": "L525"
+        },
+        {
+            "UserTech": "MB_LsrTactile",
+            "ProcessCode": "L525-A"
+        },
+        {
+            "UserTech": "MB_LsrTrumpfConnect",
+            "ProcessCode": ""
+        },
+        {
+            "UserTech": "iiQKA.ArcTechAdvanced",
+            "ProcessCode": ""
+        },
+        {
+            "UserTech": "iiQKA.ArcTechBasic",
+            "ProcessCode": "131"
+        },
+        {
+            "UserTech": "iiQKA.ArcTechBasic",
+            "ProcessCode": "M138"
+        },
+        {
+            "UserTech": "iiQKA.StateControl",
+            "ProcessCode": ""
+        },
+        {
+            "UserTech": "iiQKA.TouchSense",
+            "ProcessCode": ""
+        },
+        {
+            "UserTech": "MB_ArcTechAddOn",
+            "ProcessCode": ""
+        },
+        {
+            "UserTech": "MB_ArcTCPMeasure",
+            "ProcessCode": ""
+        },
+        {
+            "UserTech": "MB_DoorSealRubber",
+            "ProcessCode": ""
+        },
+        {
+            "UserTech": "MB_DynamicBuffer",
+            "ProcessCode": ""
+        },
+        {
+            "UserTech": "MB_FlexGripper",
+            "ProcessCode": ""
+        },
+        {
+            "UserTech": "MB_GapMeasurement",
+            "ProcessCode": ""
+        },
+        {
+            "UserTech": "MB_GuidanceVMT",
+            "ProcessCode": ""
+        },
+        {
+            "UserTech": "MB_HemmingRollerCheck",
+            "ProcessCode": ""
+        },
+        {
+            "UserTech": "MB_InlineMeasurement",
+            "ProcessCode": ""
+        },
+        {
+            "UserTech": "MB_QArcWelding",
+            "ProcessCode": ""
+        },
+        {
+            "UserTech": "MB_QLsrTivis",
+            "ProcessCode": ""
+        },
+        {
+            "UserTech": "MB_QLsrRobiScan",
+            "ProcessCode": ""
+        },
+        {
+            "UserTech": "MB_GunCheck",
+            "ProcessCode": ""
+        }
+    ],
+    "ProcessCodeTagGroupMapping": [
+        {
+            "ProcessCode": "212",
+            "TagGroupName": "Spotweld"
+        },
+        {
+            "ProcessCode": "232",
+            "TagGroupName": "Arplas"
+        },
+        {
+            "ProcessCode": "212-A",
+            "TagGroupName": "SpotweldAluminium"
+        },
+        {
+            "ProcessCode": "K410",
+            "TagGroupName": "Gluing1K",
+            "NewTagGroup": true,
+            "AddTagName": true
+        },
+        {
+            "ProcessCode": "K450",
+            "TagGroupName": "Gluing2K",
+            "NewTagGroup": true,
+            "AddTagName": true
+        },
+        {
+            "ProcessCode": "K460",
+            "TagGroupName": "AssemblyGluing1K",
+            "NewTagGroup": true,
+            "AddTagName": true
+        },
+        {
+            "ProcessCode": "K470",
+            "TagGroupName": "AssemblyGluing2K",
+            "NewTagGroup": true,
+            "AddTagName": true
+        },
+        {
+            "ProcessCode": "S210",
+            "TagGroupName": "SolidPierceRiveting"
+        },
+        {
+            "ProcessCode": "S240",
+            "TagGroupName": "SolidPunchRiveting"
+        },
+        {
+            "ProcessCode": "S250",
+            "TagGroupName": "SelfPierceNut"
+        },
+        {
+            "ProcessCode": "S270",
+            "TagGroupName": "SelfPierceScrew"
+        },
+        {
+            "ProcessCode": "C110",
+            "TagGroupName": "ClinchingWithoutCutting"
+        },
+        {
+            "ProcessCode": "C140",
+            "TagGroupName": "ShearClinching"
+        },
+        {
+            "ProcessCode": "C170",
+            "TagGroupName": "ClinchingWithPrehole"
+        },
+        {
+            "ProcessCode": "D110",
+            "TagGroupName": "FlowdrillWithPrehole"
+        },
+        {
+            "ProcessCode": "D140",
+            "TagGroupName": "FlowdrillWithoutPrehole"
+        },
+        {
+            "ProcessCode": "78",
+            "TagGroupName": "StudWelding"
+        },
+        {
+            "ProcessCode": "N310",
+            "TagGroupName": "BlindRivet"
+        },
+        {
+            "ProcessCode": "L524",
+            "TagGroupName": "RobScan"
+        },
+        {
+            "ProcessCode": "L524-A",
+            "TagGroupName": "RobScan Aluminium"
+        },
+        {
+            "ProcessCode": "L527",
+            "TagGroupName": "ScanTec"
+        },
+        {
+            "ProcessCode": "L527-A",
+            "TagGroupName": "ScanTec Aluminium"
+        },
+        {
             "ProcessCode": "L525",
-            "ProcessShortCode": "",
             "TagGroupName": "LaserBrazing",
             "NewTagGroup": true,
             "AddTagName": true
         },
         {
-            "UserTech": "MB_LsrTactile",
             "ProcessCode": "L525-A",
-            "ProcessShortCode": "",
             "TagGroupName": "LaserBrazingAluminium",
             "NewTagGroup": true,
             "AddTagName": true
         },
         {
-            "UserTech": "MB_LsrTrumpfConnect",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
-        },
-        {
-            "UserTech": "iiQKA.ArcTechAdvanced",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
-        },
-        {
-            "UserTech": "iiQKA.ArcTechBasic",
             "ProcessCode": "131",
-            "ProcessShortCode": "SWM",
             "TagGroupName": "MIGWelding"
         },
         {
-            "UserTech": "iiQKA.ArcTechBasic",
             "ProcessCode": "M138",
-            "ProcessShortCode": "",
             "TagGroupName": "Brazing"
+        }
+    ],
+    "ProcessTechnologyCodeMapping": [
+        {
+            "ProcessCode": "212",
+            "TechnologyCode": "SWP"
         },
         {
-            "UserTech": "iiQKA.StateControl",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": "232",
+            "TechnologyCode": "SWP"
         },
         {
-            "UserTech": "iiQKA.TouchSense",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": "212-A",
+            "TechnologyCode": "SWP"
         },
         {
-            "UserTech": "MB_ArcTechAddOn",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": "K410",
+            "TechnologyCode": "KLB"
         },
         {
-            "UserTech": "MB_ArcTCPMeasure",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": "K450",
+            "TechnologyCode": "KLB"
         },
         {
-            "UserTech": "MB_DoorSealRubber",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": "K460",
+            "TechnologyCode": "KLB"
         },
         {
-            "UserTech": "MB_DynamicBuffer",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": "K470",
+            "TechnologyCode": "KLB"
         },
         {
-            "UserTech": "MB_FlexGripper",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": "S210",
+            "TechnologyCode": "HSN"
         },
         {
-            "UserTech": "MB_GapMeasurement",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": "S240",
+            "TechnologyCode": "HSN"
         },
         {
-            "UserTech": "MB_GuidanceVMT",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": "S250",
+            "TechnologyCode": "HSN"
         },
         {
-            "UserTech": "MB_HemmingRollerCheck",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": "S270",
+            "TechnologyCode": "HSN"
         },
         {
-            "UserTech": "MB_InlineMeasurement",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": "C110",
+            "TechnologyCode": "CL"
         },
         {
-            "UserTech": "MB_QArcWelding",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": "C140",
+            "TechnologyCode": "CL"
         },
         {
-            "UserTech": "MB_QLsrTivis",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": "C170",
+            "TechnologyCode": "CL"
         },
         {
-            "UserTech": "MB_QLsrRobiScan",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": "D110",
+            "TechnologyCode": "SR"
         },
         {
-            "UserTech": "MB_GunCheck",
-            "ProcessCode": "",
-            "ProcessShortCode": ""
+            "ProcessCode": "D140",
+            "TechnologyCode": "SR"
+        },
+        {
+            "ProcessCode": "78",
+            "TechnologyCode": "SWB"
+        },
+        {
+            "ProcessCode": "N310",
+            "TechnologyCode": "SBM"
+        },
+        {
+            "ProcessCode": "131",
+            "TechnologyCode": "SWM"
         }
     ],
     "SortedUserTechs": {

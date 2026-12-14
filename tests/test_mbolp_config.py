@@ -60,6 +60,42 @@ class TestMasterConfig:
         options = load_pipeline_options()
         assert options.include_user_xml_without_inline_commands is False
 
+    def test_pipeline_options_read_global_settings(self, tmp_path: Path) -> None:
+        import json
+
+        config = tmp_path / "MasterConfig.json"
+        config.write_text(
+            json.dumps(
+                {
+                    "GlobalSettings": {
+                        "IncludeUserXmlWithoutInlineCommands": True,
+                    },
+                    "UserTechProcessMapping": [],
+                }
+            ),
+            encoding="utf-8",
+        )
+        options = load_pipeline_options(config)
+        assert options.include_user_xml_without_inline_commands is True
+
+    def test_split_sections_join_on_process_code(self) -> None:
+        maps = load_master_config()
+        clinch = [row for row in maps.rows if row.usertech == "MB_Clinching"]
+        assert [row.procs for row in clinch] == [["C110"], ["C140"], ["C170"]]
+        assert [row.tk for row in clinch] == ["CL", "CL", "CL"]
+        assert [row.tag_group_name for row in clinch] == [
+            "ClinchingWithoutCutting",
+            "ShearClinching",
+            "ClinchingWithPrehole",
+        ]
+        glue = next(row for row in maps.rows if row.procs == ["K410"])
+        assert glue.tk == "KLB"
+        assert glue.tag_group_name == "Gluing1K"
+        assert maps.icon_map["iiQKA.ServoGunExternalControl"] == "I_DNBIgpSpotWeld"
+        lsr = next(row for row in maps.rows if row.procs == ["L524"])
+        assert lsr.tk is None
+        assert lsr.tag_group_name == "RobScan"
+
     def test_usertech_has_inline_commands(self, tmp_path: Path) -> None:
         with_forms = tmp_path / "with.xml"
         without = tmp_path / "without.xml"

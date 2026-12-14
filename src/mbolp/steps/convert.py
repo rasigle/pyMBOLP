@@ -65,7 +65,8 @@ def convert_usertech_to_ertc(
     holds the same files flat (filename only). Packages without a process
     code are skipped here and handled by the non-process V5 step.
     UserTech files without inline commands are skipped unless
-    ``IncludeUserXmlWithoutInlineCommands`` is true in MasterConfig.
+    ``IncludeUserXmlWithoutInlineCommands`` is true in MasterConfig
+    ``GlobalSettings``.
     """
     workspace = layout or default_layout()
     source = Path(usertechs) if usertechs is not None else workspace.usertechs

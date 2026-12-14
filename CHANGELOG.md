@@ -11,6 +11,11 @@ All notable changes to pyertcactions are recorded here.
 
 ### Changed
 
+- `config/MasterConfig.json` splits UserTech rows into
+  `UserTechProcessMapping`, `ProcessCodeTagGroupMapping` (ProcessCode, TagGroupName,
+  NewTagGroup, AddTagName), and `ProcessTechnologyCodeMapping` (ProcessCode,
+  TechnologyCode). `IncludeUserXmlWithoutInlineCommands` lives in
+  `GlobalSettings`.
 - Docs summary slides: "KUKA UserTech packages with process mapping" and
   "KUKA UserTech packages without process mapping". Process columns are
   Process Code, Tech code, Taggroup name, and Technology file. Non-process

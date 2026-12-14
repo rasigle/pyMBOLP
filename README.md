@@ -31,10 +31,11 @@ Work folders for examples 01-06 live in `examples/folders.py` (and on
 `Layout`). Point `KOP_FOLDER` there at a DailyBundle or `work/kops`.
 Generated XML stays under `work/` and is not committed.
 
-`config/MasterConfig.json` is the UserTech mapping for the full process
-(`UserTechs`) plus sort rules (`SortedUserTechs`) and
-`IncludeUserXmlWithoutInlineCommands` (default `false`). Extend it as
-packages are added.
+`config/MasterConfig.json` holds `GlobalSettings` (including
+`IncludeUserXmlWithoutInlineCommands`, default `false`), the UserTech-to-process
+map (`UserTechProcessMapping`), tag-group definitions (`ProcessCodeTagGroupMapping`),
+process-to-technology codes (`ProcessTechnologyCodeMapping`), and sort rules
+(`SortedUserTechs`). Extend it as packages are added.
 
 ## Build everything at once
 
