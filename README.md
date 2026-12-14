@@ -19,7 +19,7 @@ documented. V5 actions can be created in DELMIA for testing; they are optional.
 | --- | --- | --- |
 | 1 `extract` | UserTech XML extraction from a set of `.kop` files<br>Two folder sets are created:<br>1. folders per UserTech application<br>2. directly sorted into `Kuka` / `MB` / `NoProcCode` / `NoDelivery` | `examples/local/01_extract_usertech.py`, `examples/json/01_extract_usertech.py`, or `python -m mbolp extract --kops PATH` |
 | 2 `convert` | ERTC `Technology#*.xml` into `work/03_TechnologyXML` and a flat `work/04_SortedTechnologyXML` | `examples/local/02_convert_ertc.py`, `examples/json/02_convert_ertc.py`, or `python -m mbolp convert` |
-| 3 `assemble` | Copy UserTech XML, Technology XML, and MasterConfig into `work/06_Source` | `examples/local/03_assemble_source.py`, `examples/json/03_assemble_source.py`, or `python -m mbolp source` |
+| 3 `assemble` | Copy sorted KUKA XML into `xml/` and Technology XML into `Config-Files/` under `work/06_Source` | `examples/local/03_assemble_source.py`, `examples/json/03_assemble_source.py`, or `python -m mbolp source` |
 | 4 `document` | Markdown and PowerPoint summary of PROC codes, ActionCommands, and inline forms | `examples/local/04_document_xmls.py`, `examples/json/04_document_xmls.py`, or `python -m mbolp docs` |
 
 V5 steps are optional and are not in the default pipeline. They need an open DELMIA CATProcess.
@@ -39,19 +39,22 @@ package (the assemble step, default `work/06_Source`). `Settings.DefaultFolders`
 holds intermediate work folders. Generated XML stays under `work/` and is
 not committed.
 
-`config/MasterConfig.json` `Settings` holds `KopExtraction`
-(`IncludeUserXmlWithoutInlineCommands`), `TechnologyConversion` (process-code
-filter, kfdx folder, `CGRFolder`, icon, `Point.UdfType`, `Curve.PointGap`),
-`DefaultFolders`, `Build` (step list), `V5Actions` (IncludeV5, ExistingTask),
-and `Documentation` (WritePowerPoint, PptxTemplate). Mapping tables
-(`KukaUserTechProcessMapping`, `ProcessCodeTagGroupMapping`,
-`ProcessTechnologyCodeMapping`) and sort rules (`KukaUserTechSorting`) stay
-beside `Settings` and `InputData`. `Kind` on each technology is `Point` or
-`Curve`: curves get `Curve.PointGap` and an empty VEGEO; points get a CGR
-VEGEO with `Point.UdfType` and an identity RelTransformation. ActionCommand
-layout follows `Kind` unless `CommandKind` is set. `DelayIcon` writes the
-default icon onto curve delay commands. `InlineForms` on a ProcessTechnology
-or UserTech row override named ActionCommands; JSON `null` clears a field.
+`config/MasterConfig.json` layout is in `config/MasterConfig.md`.
+`Settings` is optional; omitted keys use defaults (`KopExtraction`,
+`TechnologyConversion`, `DefaultFolders`, `Build`, `V5Actions`,
+`Documentation`). Mapping objects (`UserTechs`, `Processes`, `InlineForms`)
+and sort rules (`KukaUserTechSorting`) stay beside `Settings` and `InputData`.
+`UserTechs` is keyed by KUKA package name (`ProcessCodes`). `Processes` is
+keyed by ProcessCode (TechnologyCode, ProcessType, Icon, TagGroup, Geo,
+commands). `TagGroup` is a name string, or an object when Color / TagCopy /
+flags are set. Numeric ActionCommand fields and `Curve.PointGap` are JSON
+numbers. `InlineForms` holds named ActionCommand profiles; a process may
+name a profile, give a form dict, or overlay a list of those. `ProcessType`
+on each technology is `Point` or `Curve`: curves get `Curve.PointGap` and an
+empty VEGEO; points get a CGR VEGEO with `Point.UdfType` and an identity
+RelTransformation. ActionCommand layout follows `ProcessType` unless
+`CommandKind` is set. `DelayIcon` writes the default icon onto curve delay
+commands. JSON `null` clears a field.
 `Geo` overrides only the files that differ (`empty`, `none`, `false`, a path,
 or File plus Material/MATERIAL/Pattern). `CGRFolder` is the fastener directory
 GeoFile paths are resolved against (`C110\C110Point.cgr`, `L524\*.cgr`).
@@ -71,10 +74,10 @@ uv run python -m mbolp build --v5
 
 A MasterConfig JSON is enough to run the pipeline once
 `InputData.KUKAUserTechKopPackagesRootPath` points at a DailyBundle (or
-pass `--kops`). `Settings.Build.Steps` is the list (default extract,
-convert, source, docs). V5 steps are opt-in (`Settings.V5Actions.IncludeV5`
-or `--v5`) because they need an open DELMIA CATProcess. CLI flags override
-JSON when you pass them.
+pass `--kops`). `Settings.Build` holds boolean step switches (`Extract`,
+`Convert`, `Source`, `Docs`, `V5Process`, `V5Nonprocess`). V5 switches default
+off because they need an open DELMIA CATProcess. `--v5` / `--no-v5` override
+the V5 switches. Other CLI flags override JSON when you pass them.
 
 ```json
 "InputData": {
@@ -100,10 +103,14 @@ JSON when you pass them.
     "Docs": "work/05_docs"
   },
   "Build": {
-    "Steps": ["extract", "convert", "source", "docs"]
+    "Extract": true,
+    "Convert": true,
+    "Source": true,
+    "Docs": true,
+    "V5Process": false,
+    "V5Nonprocess": false
   },
   "V5Actions": {
-    "IncludeV5": false,
     "ExistingTask": "keep"
   },
   "Documentation": {
@@ -166,7 +173,7 @@ Without it, the docs step still writes `work/05_docs/xml_index.md`.
 | `work/03_TechnologyXML/` | 2 | ERTC `Technology#*.xml` from `MasterConfig.json` (directory mode) |
 | `work/04_SortedTechnologyXML/` | 2 | Same Technology XML files, flat |
 | `work/05_docs/` | 4 | Markdown and PowerPoint summary (PROC, TK, ActionCommands, inline forms) |
-| `work/06_Source/` | 3 | Assembled MBOLP package (`InputData.MBOLPTargetPath`) |
+| `work/06_Source/` | 3 | Assembled MBOLP package (`InputData.MBOLPTargetPath`): sibling `xml/` (KUKA UserTech XML) and `Config-Files/` (`Technology#*.xml`), plus `MasterConfig.json` |
 
 Do not commit DailyBundle KOPs or generated XML.
 

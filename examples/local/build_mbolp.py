@@ -4,8 +4,8 @@ The KOP input and assembled package come from MasterConfig ``InputData``.
 Work folders, conversion knobs, and steps come from ``Settings``
 (``KopExtraction``, ``TechnologyConversion``, ``DefaultFolders``,
 ``Build``, ``V5Actions``, ``Documentation``).
-V5 steps need an open DELMIA session; set ``Settings.V5Actions.IncludeV5``
-or pass ``--v5``. Same run: ``python -m mbolp build``.
+V5 steps need an open DELMIA session; set ``Settings.Build.V5Process`` /
+``V5Nonprocess`` or pass ``--v5``. Same run: ``python -m mbolp build``.
 """
 
 from __future__ import annotations

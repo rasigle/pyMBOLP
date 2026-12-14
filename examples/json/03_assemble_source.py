@@ -1,6 +1,7 @@
 """Step 3: assemble the MBOLP package using ``config/MasterConfig.json``.
 
-Writes ``InputData.MBOLPTargetPath``. Same step: ``python -m mbolp source``.
+Writes ``xml/`` and ``Config-Files/`` under ``InputData.MBOLPTargetPath``.
+Same step: ``python -m mbolp source``.
 """
 
 from __future__ import annotations

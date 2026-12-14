@@ -1,1 +1,1 @@
-"""Pipeline steps: extract, convert, V5 actions and source snapshot."""
+"""Pipeline steps: extract, convert, V5 actions, and assemble the MBOLP package."""

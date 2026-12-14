@@ -216,7 +216,7 @@ class TestMasterConfig:
                             "IncludeUserXmlWithoutInlineCommands": True,
                         }
                     },
-                    "KukaUserTechProcessMapping": [],
+                    "UserTechs": {},
                 }
             ),
             encoding="utf-8",
@@ -234,7 +234,7 @@ class TestMasterConfig:
                     "KopExtractionSettings": {
                         "IncludeUserXmlWithoutInlineCommands": True,
                     },
-                    "KukaUserTechProcessMapping": [],
+                    "UserTechs": {},
                 }
             ),
             encoding="utf-8",
@@ -284,7 +284,7 @@ class TestMasterConfig:
                     "Settings": {
                         "TechnologyConversion": {
                             "Point": {"UdfType": "POINT_UDF"},
-                            "Curve": {"PointGap": "12"},
+                            "Curve": {"PointGap": 12},
                         }
                     }
                 }
@@ -319,6 +319,12 @@ class TestMasterConfig:
 
     def test_settings_load_from_master_config(self) -> None:
         settings = load_settings()
+        assert settings.build.extract is True
+        assert settings.build.convert is True
+        assert settings.build.source is True
+        assert settings.build.docs is True
+        assert settings.build.v5_process is False
+        assert settings.build.v5_nonprocess is False
         assert settings.build.steps == ("extract", "convert", "source", "docs")
         assert settings.v5_actions.include_v5 is False
         assert settings.v5_actions.existing_task == "keep"
@@ -333,7 +339,12 @@ class TestMasterConfig:
             json.dumps(
                 {
                     "Settings": {
-                        "Build": {"Steps": ["extract", "convert"]},
+                        "Build": {
+                            "Extract": True,
+                            "Convert": True,
+                            "Source": False,
+                            "Docs": False,
+                        },
                         "V5Actions": {
                             "IncludeV5": True,
                             "ExistingTask": "delete-task",
@@ -345,7 +356,18 @@ class TestMasterConfig:
             encoding="utf-8",
         )
         settings = load_settings(config)
-        assert settings.build.steps == ("extract", "convert")
+        assert settings.build.extract is True
+        assert settings.build.convert is True
+        assert settings.build.source is False
+        assert settings.build.docs is False
+        assert settings.build.v5_process is True
+        assert settings.build.v5_nonprocess is True
+        assert settings.build.steps == (
+            "extract",
+            "convert",
+            "v5-process",
+            "v5-nonprocess",
+        )
         assert settings.v5_actions.include_v5 is True
         assert settings.v5_actions.existing_task == "delete-task"
         assert settings.documentation.write_powerpoint is False
@@ -356,7 +378,10 @@ class TestMasterConfig:
             json.dumps(
                 {
                     "BuildSettings": {
-                        "Steps": ["extract", "convert"],
+                        "Extract": True,
+                        "Convert": True,
+                        "Source": False,
+                        "Docs": False,
                         "IncludeV5": True,
                         "ExistingTask": "delete-task",
                         "WritePowerPoint": False,
@@ -366,12 +391,23 @@ class TestMasterConfig:
             encoding="utf-8",
         )
         settings = load_settings(config)
-        assert settings.build.steps == ("extract", "convert")
+        assert settings.build.extract is True
+        assert settings.build.convert is True
+        assert settings.build.source is False
+        assert settings.build.docs is False
+        assert settings.build.v5_process is True
+        assert settings.build.v5_nonprocess is True
+        assert settings.build.steps == (
+            "extract",
+            "convert",
+            "v5-process",
+            "v5-nonprocess",
+        )
         assert settings.v5_actions.include_v5 is True
         assert settings.v5_actions.existing_task == "delete-task"
         assert settings.documentation.write_powerpoint is False
 
-    def test_split_sections_join_on_process_code(self) -> None:
+    def test_processes_join_usertechs_on_process_code(self) -> None:
         maps = load_master_config()
         clinch = [row for row in maps.rows if row.usertech == "MB_Clinching"]
         assert [row.procs for row in clinch] == [["C110"], ["C140"], ["C170"]]

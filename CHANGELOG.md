@@ -31,28 +31,32 @@ All notable changes to pyertcactions are recorded here.
 - `InputData` sits next to `Settings`. `KUKAUserTechKopPackagesRootPath`
   is the required KOP input (was `Kops`). `MBOLPTargetPath` is the
   assembled MBOLP package (was `DefaultFolders.Source` / `work/06_Source`).
-- `config/MasterConfig.json` splits UserTech rows into
-  `KukaUserTechProcessMapping`, `ProcessCodeTagGroupMapping` (ProcessCode,
-  TagGroupName, optional Color), and `ProcessTechnologyCodeMapping`
-  (ProcessCode, TechnologyCode, Kind Point/Curve, optional CommandKind,
-  DelayIcon, InlineForms, Geo / AdditionalTag / TagCopy). `Kind` drives
-  tag-group flags, Curve PointGap, default VEGEO, and ActionCommand
-  layout unless `CommandKind` is set. `Settings.KopExtraction` holds
-  `IncludeUserXmlWithoutInlineCommands`. Convert reads
-  `Settings.TechnologyConversion` (RequireProcessCode, KfdxFolder,
-  CGRFolder, DefaultIcon, `Point.UdfType`, `Curve.PointGap`). Sort rules live in
-  `KukaUserTechSorting`. `python -m mbolp build` runs `Settings`.
+- `config/MasterConfig.json` mapping is `UserTechs` (package name to
+  ProcessCodes), `Processes` (ProcessCode to TechnologyCode,
+  ProcessType, Icon, TagGroup, Geo, CommandKind, DelayIcon,
+  InlineForms), and named `InlineForms` profiles (Glue, Clinch, MIG).
+  `ProcessType` drives tag-group flags, Curve PointGap, default VEGEO,
+  and ActionCommand layout unless `CommandKind` is set. `TagGroup` is a
+  name string, or an object when Color / TagCopy / flags are set.
+  Numeric ActionCommand fields (`Time`, `RelPosition`, `Position`) and
+  `Curve.PointGap` are JSON numbers; the converter stringifies them for
+  XML. `Settings` is optional (defaults apply). Sort rules live in
+  `KukaUserTechSorting`. Layout is documented in `config/MasterConfig.md`.
+  `python -m mbolp build` runs `Settings.Build` boolean step switches
+  (`Extract`, `Convert`, `Source`, `Docs`, `V5Process`, `V5Nonprocess`).
+  Assemble writes sibling `xml/` (sorted KUKA UserTech XML) and
+  `Config-Files/` (flat `Technology#*.xml`) under
+  `InputData.MBOLPTargetPath`, matching `MBOLP_V4.1`.
 - Standard-Tech_KSS9 GeoConfiguration and AdditionalTagConfiguration are
-  reproduced from Kind defaults plus compact Geo overrides (`empty`,
+  reproduced from ProcessType defaults plus compact Geo overrides (`empty`,
   `none`, `false`, a CGR path, or File + Material/MATERIAL/Pattern).
   Identity RelTransformation is written on file geos and omitted from JSON.
   `CGRFolder` is the fastener lookup root; convert checks each GeoFile
   (including `*.cgr` wildcards) against it. LAS infers Robscan extra tags;
-  S210 uses Mechanic + TagCopy. ActionCommand specials live on the
-  ProcessTechnology row: `CommandKind` (L525 Point commands on a Curve
-  process), `DelayIcon` (glue delay icons), and `InlineForms` (212
-  Tool_PrePostOpenDistance and InlineForm rewrite, clinch Init Time 0.2,
-  glue GlueOn/GlueErrorStop, MIG times). JSON `null` clears a field.
+  S210 uses Mechanic + TagCopy. ActionCommand specials: `CommandKind` (L525
+  Point commands on a Curve process), `DelayIcon` (glue delay icons), and
+  `InlineForms` profiles or per-process form dicts (212
+  Tool_PrePostOpenDistance and InlineForm rewrite). JSON `null` clears a field.
 - Docs summary slides: "KUKA UserTech packages with process mapping" and
   "KUKA UserTech packages without process mapping". Process columns are
   Process Code, Tech code, Taggroup name, and Technology file. Non-process
@@ -62,8 +66,9 @@ All notable changes to pyertcactions are recorded here.
 ### Added
 
 - `work/06_Source` snapshot (`python -m mbolp source`,
-  `examples/local/03_assemble_source.py`) copies MasterConfig, UserTech XML, and
-  Technology XML into one folder. Default build includes this step.
+  `examples/local/03_assemble_source.py`) copies MasterConfig, sorted
+  KUKA XML into `xml/`, and Technology XML into `Config-Files/`. Default
+  build includes this step.
 - Docs write a summary page plus per-technology tables of ActionCommands
   (process ERTC) and inline forms (non-process UserTech), including PROC,
   TK, tag groups, and icon.

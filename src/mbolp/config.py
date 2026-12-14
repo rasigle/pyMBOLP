@@ -20,6 +20,28 @@ from pymercedes.mb_olp.converter.converter import (
 from mbolp.paths import Layout, default_layout, read_config_dict, settings_section
 
 _VERSION_SUFFIX = re.compile(r"_\d+(?:\.\d+)*$")
+_BUILD_STEP_ORDER = (
+    "extract",
+    "convert",
+    "source",
+    "v5-process",
+    "v5-nonprocess",
+    "docs",
+)
+_BUILD_STEP_KEYS = {
+    "extract": ("Extract", "extract"),
+    "convert": ("Convert", "convert"),
+    "source": ("Source", "source"),
+    "docs": ("Docs", "docs"),
+    "v5-process": ("V5Process", "V5-Process", "v5-process", "v5_process"),
+    "v5-nonprocess": (
+        "V5Nonprocess",
+        "V5NonProcess",
+        "V5-Nonprocess",
+        "v5-nonprocess",
+        "v5_nonprocess",
+    ),
+}
 
 SORTED_BUCKETS = ("Kuka", "MB", "NoProcCode", "NoDelivery")
 DEFAULT_KUKA_MATCH = ("iiQKA", "iiQa")
@@ -76,9 +98,30 @@ class ConversionSettings:
 
 @dataclass(frozen=True, slots=True)
 class BuildSettings:
-    """MasterConfig ``Settings.Build`` knobs for ``python -m mbolp build``."""
+    """MasterConfig ``Settings.Build`` step switches for ``python -m mbolp build``."""
 
-    steps: tuple[str, ...] = ()
+    extract: bool = True
+    convert: bool = True
+    source: bool = True
+    docs: bool = True
+    v5_process: bool = False
+    v5_nonprocess: bool = False
+
+    @property
+    def steps(self) -> tuple[str, ...]:
+        """Enabled steps in pipeline order."""
+        flags = {
+            "extract": self.extract,
+            "convert": self.convert,
+            "source": self.source,
+            "v5-process": self.v5_process,
+            "v5-nonprocess": self.v5_nonprocess,
+            "docs": self.docs,
+        }
+        return tuple(name for name in _BUILD_STEP_ORDER if flags[name])
+
+
+DEFAULT_BUILD_STEPS = BuildSettings().steps
 
 
 @dataclass(frozen=True, slots=True)
@@ -220,12 +263,7 @@ def load_settings(path: Path | str | None = None) -> Settings:
             ),
             default_udf_type=udf,
         ),
-        build=BuildSettings(
-            steps=_string_tuple(
-                _first_mapping_value(build, "Steps", "steps"),
-                defaults.build.steps,
-            ),
-        ),
+        build=_parse_build_settings(build, include_v5=_as_bool(include_v5, False)),
         v5_actions=V5ActionSettings(
             include_v5=_as_bool(include_v5, defaults.v5_actions.include_v5),
             existing_task=existing or defaults.v5_actions.existing_task,
@@ -253,6 +291,37 @@ def load_conversion_settings(
 def load_build_settings(path: Path | str | None = None) -> BuildSettings:
     """Load ``Settings.Build``, or the built-in defaults."""
     return load_settings(path).build
+
+
+def _parse_build_settings(
+    build: Mapping[str, object], *, include_v5: bool
+) -> BuildSettings:
+    defaults = BuildSettings()
+    return BuildSettings(
+        extract=_step_flag(build, "extract", defaults.extract),
+        convert=_step_flag(build, "convert", defaults.convert),
+        source=_step_flag(build, "source", defaults.source),
+        docs=_step_flag(build, "docs", defaults.docs),
+        v5_process=_step_flag(
+            build, "v5-process", defaults.v5_process, include_v5=include_v5
+        ),
+        v5_nonprocess=_step_flag(
+            build, "v5-nonprocess", defaults.v5_nonprocess, include_v5=include_v5
+        ),
+    )
+
+
+def _step_flag(
+    build: Mapping[str, object],
+    step: str,
+    default: bool,
+    *,
+    include_v5: bool = False,
+) -> bool:
+    raw = _first_mapping_value(build, *_BUILD_STEP_KEYS[step])
+    if raw is None:
+        return True if include_v5 and step.startswith("v5-") else default
+    return _as_bool(raw, default)
 
 
 def usertech_has_inline_commands(path: Path | str) -> bool:
@@ -449,7 +518,14 @@ def _first_mapping_value(source: Mapping[str, object], *keys: str) -> object:
 def _optional_str(value: object, default: str | None = None) -> str | None:
     if value is None:
         return default
-    text = str(value).strip()
+    if isinstance(value, bool):
+        text = "true" if value else "false"
+    elif isinstance(value, int):
+        text = str(value)
+    elif isinstance(value, float):
+        text = str(int(value)) if value.is_integer() else format(value, "g")
+    else:
+        text = str(value).strip()
     return text or default
 
 

@@ -1,4 +1,4 @@
-"""Step 3: assemble a source folder with the project XML and mapping files."""
+"""Step 3: assemble the MBOLP package (xml + Config-Files + MasterConfig)."""
 
 from __future__ import annotations
 
@@ -10,6 +10,9 @@ from pathlib import Path
 from mbolp.paths import Layout, default_layout
 
 logger = logging.getLogger(__name__)
+
+PACKAGE_XML_DIR = "xml"
+PACKAGE_TECH_DIR = "Config-Files"
 
 
 @dataclass
@@ -31,15 +34,15 @@ def assemble_source_folder(
     output: Path | str | None = None,
     layout: Layout | None = None,
 ) -> SourceResult:
-    """Copy UserTech XML, Technology XML, and MasterConfig into one folder.
+    """Copy KUKA XML, Technology XML, and MasterConfig into one folder.
 
-    Default destination is ``InputData.MBOLPTargetPath`` (``work/06_Source``):
+    Default destination is ``InputData.MBOLPTargetPath`` (``work/06_Source``).
+    ``xml/`` and ``Config-Files/`` sit next to each other:
 
     * ``MasterConfig.json``
-    * ``UserTechs/`` (versioned extract)
-    * ``SortedUserTechs/``
-    * ``TechnologyXML/`` (directory-mode ERTC tree)
-    * ``SortedTechnologyXML/`` (flat ``Technology#*.xml``)
+    * ``xml/`` — sorted KUKA UserTech XML (``Kuka`` / ``MB`` / ``NoDelivery`` /
+      ``NoProcCode``)
+    * ``Config-Files/`` — flat ``Technology#*.xml``
     """
     workspace = layout or default_layout()
     dest = Path(output) if output is not None else workspace.source
@@ -51,13 +54,11 @@ def assemble_source_folder(
     result.parts["MasterConfig"] = _copy_file(
         workspace.config, dest / "MasterConfig.json"
     )
-    result.parts["UserTechs"] = _copy_tree(workspace.usertechs, dest / "UserTechs")
-    result.parts["SortedUserTechs"] = _copy_tree(
-        workspace.sorted_usertechs, dest / "SortedUserTechs"
+    result.parts[PACKAGE_XML_DIR] = _copy_tree(
+        workspace.sorted_usertechs, dest / PACKAGE_XML_DIR
     )
-    result.parts["TechnologyXML"] = _copy_tree(workspace.ertc, dest / "TechnologyXML")
-    result.parts["SortedTechnologyXML"] = _copy_tree(
-        workspace.sorted_ertc, dest / "SortedTechnologyXML"
+    result.parts[PACKAGE_TECH_DIR] = _copy_tree(
+        workspace.sorted_ertc, dest / PACKAGE_TECH_DIR
     )
     result.copied_files = sum(result.parts.values())
     logger.info(

@@ -85,7 +85,7 @@ class Layout:
     * ``03_TechnologyXML``: ERTC tree (directory mode)
     * ``04_SortedTechnologyXML``: flat ``Technology#*.xml``
     * ``05_docs``: markdown and PowerPoint
-    * ``06_Source``: assembled MBOLP package
+    * ``06_Source``: assembled MBOLP package (``xml/`` + ``Config-Files/``)
     """
 
     root: Path

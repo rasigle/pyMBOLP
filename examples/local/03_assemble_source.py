@@ -1,7 +1,7 @@
 """Step 3: assemble the MBOLP package into ``InputData.MBOLPTargetPath``.
 
-Copies MasterConfig.json, the versioned UserTech tree, SortedUserTechs,
-and Technology XML. Folders: ``examples/local/folders.py``.
+Copies MasterConfig.json, sorted KUKA XML into ``xml/``, and Technology
+XML into ``Config-Files/``. Folders: ``examples/local/folders.py``.
 Same step: ``python -m mbolp source``.
 """
 

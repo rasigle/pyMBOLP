@@ -164,7 +164,7 @@ class TestPipeline:
         config_dir = tmp_path / "config"
         config_dir.mkdir()
         (config_dir / "MasterConfig.json").write_text(
-            '{"BuildSettings": {"Steps": ["extract", "convert"]}}',
+            '{"BuildSettings": {"Extract": true, "Convert": true, "Source": false, "Docs": false}}',
             encoding="utf-8",
         )
         result = build(layout=Layout.from_root(tmp_path))
@@ -204,8 +204,8 @@ class TestPipeline:
         config_dir = tmp_path / "config"
         config_dir.mkdir()
         (config_dir / "MasterConfig.json").write_text(
-            '{"BuildSettings": {"Steps": ["extract", "convert", "docs"],'
-            ' "IncludeV5": true}}',
+            '{"BuildSettings": {"Extract": true, "Convert": true, "Source": false,'
+            ' "Docs": true, "IncludeV5": true}}',
             encoding="utf-8",
         )
         result = build(layout=Layout.from_root(tmp_path))
@@ -217,6 +217,46 @@ class TestPipeline:
             "v5-nonprocess",
             "docs",
         ]
+        assert order == result.steps
+
+    def test_build_v5_process_switch_without_nonprocess(
+        self, tmp_path: Path, monkeypatch: Any
+    ) -> None:
+        order: list[str] = []
+
+        def _record(name: str) -> SimpleNamespace:
+            order.append(name)
+            return SimpleNamespace()
+
+        monkeypatch.setattr(
+            "mbolp.pipeline.extract_usertech",
+            lambda *_args, **_kwargs: _record("extract"),
+        )
+        monkeypatch.setattr(
+            "mbolp.pipeline.convert_usertech_to_ertc",
+            lambda *_args, **_kwargs: _record("convert"),
+        )
+        monkeypatch.setattr(
+            "mbolp.pipeline.create_process_actions",
+            lambda *_args, **_kwargs: _record("v5-process"),
+        )
+        monkeypatch.setattr(
+            "mbolp.pipeline.create_nonprocess_actions",
+            lambda *_args, **_kwargs: _record("v5-nonprocess"),
+        )
+        monkeypatch.setattr(
+            "mbolp.pipeline.document_xmls",
+            lambda *_args, **_kwargs: _record("docs"),
+        )
+        config_dir = tmp_path / "config"
+        config_dir.mkdir()
+        (config_dir / "MasterConfig.json").write_text(
+            '{"Settings": {"Build": {"Source": false, "V5Process": true}}}',
+            encoding="utf-8",
+        )
+        result = build(layout=Layout.from_root(tmp_path))
+        assert result.ok
+        assert result.steps == ["extract", "convert", "v5-process", "docs"]
         assert order == result.steps
 
     def test_build_no_v5_strips_json_v5_steps(
@@ -238,8 +278,8 @@ class TestPipeline:
         config_dir = tmp_path / "config"
         config_dir.mkdir()
         (config_dir / "MasterConfig.json").write_text(
-            '{"BuildSettings": {"Steps": ["extract", "convert", "docs"],'
-            ' "IncludeV5": true}}',
+            '{"BuildSettings": {"Extract": true, "Convert": true, "Source": false,'
+            ' "Docs": true, "V5Process": true, "V5Nonprocess": true}}',
             encoding="utf-8",
         )
         result = build(layout=Layout.from_root(tmp_path), include_v5=False)
@@ -958,7 +998,7 @@ class TestSourceFolder:
     def test_copies_config_usertech_and_technology(self, tmp_path: Path) -> None:
         layout = Layout.from_root(tmp_path)
         layout.config.parent.mkdir(parents=True)
-        layout.config.write_text('{"KukaUserTechProcessMapping": []}', encoding="utf-8")
+        layout.config.write_text('{"UserTechs": {}}', encoding="utf-8")
         layout.usertechs.mkdir(parents=True)
         pkg = layout.usertechs / "KSS9-MercedesPackages" / "MB_ToolChange_9.0.0.23"
         pkg.mkdir(parents=True)
@@ -978,19 +1018,13 @@ class TestSourceFolder:
         assert result.ok
         assert result.output == layout.source
         assert (layout.source / "MasterConfig.json").is_file()
-        assert (
-            layout.source
-            / "UserTechs"
-            / "KSS9-MercedesPackages"
-            / "MB_ToolChange_9.0.0.23"
-            / "MB_ToolChange.xml"
-        ).is_file()
-        assert (
-            layout.source / "SortedUserTechs" / "NoProcCode" / "MB_ToolChange.xml"
-        ).is_file()
-        assert (layout.source / "TechnologyXML" / "Technology#K410.xml").is_file()
-        assert (layout.source / "SortedTechnologyXML" / "Technology#K410.xml").is_file()
-        assert result.copied_files == 5
+        assert (layout.source / "xml" / "NoProcCode" / "MB_ToolChange.xml").is_file()
+        assert (layout.source / "Config-Files" / "Technology#K410.xml").is_file()
+        assert not (layout.source / "UserTechs").exists()
+        assert not (layout.source / "SortedUserTechs").exists()
+        assert not (layout.source / "TechnologyXML").exists()
+        assert not (layout.source / "SortedTechnologyXML").exists()
+        assert result.copied_files == 3
 
     def test_refuses_to_overwrite_usertechs(self, tmp_path: Path) -> None:
         layout = Layout.from_root(tmp_path)

@@ -144,18 +144,12 @@ class TestExtractUsertech:
                     "KopExtractionSettings": {
                         "IncludeUserXmlWithoutInlineCommands": True,
                     },
-                    "KukaUserTechProcessMapping": [
-                        {
-                            "UserTech": "MB_Clinching",
-                            "ProcessCode": "C110",
-                        }
-                    ],
-                    "ProcessTechnologyCodeMapping": [
-                        {
-                            "ProcessCode": "C110",
-                            "TechnologyCode": "CL",
-                        }
-                    ],
+                    "UserTechs": {
+                        "MB_Clinching": {"ProcessCodes": ["C110"]},
+                    },
+                    "Processes": {
+                        "C110": {"TechnologyCode": "CL"},
+                    },
                     "KukaUserTechSorting": {"MBMatch": ["MB_"]},
                 }
             ),
@@ -260,7 +254,7 @@ class TestConvertUsertech:
                     "KopExtractionSettings": {
                         "IncludeUserXmlWithoutInlineCommands": True,
                     },
-                    "KukaUserTechProcessMapping": [],
+                    "UserTechs": {},
                 }
             ),
             encoding="utf-8",
@@ -301,7 +295,7 @@ class TestConvertUsertech:
                         "DefaultIcon": "I_Test",
                         "DefaultUdfType": "TEST_UDF",
                     },
-                    "KukaUserTechProcessMapping": [],
+                    "UserTechs": {},
                 }
             ),
             encoding="utf-8",

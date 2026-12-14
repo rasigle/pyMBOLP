@@ -32,8 +32,6 @@ STEPS = (
     "v5-nonprocess",
 )
 
-DEFAULT_BUILD_STEPS = ("extract", "convert", "source", "docs")
-
 
 @dataclass
 class BuildResult:
@@ -59,7 +57,8 @@ def run_steps(
     """Run named steps in order. Unknown names are errors.
 
     Omitted ``kops`` comes from ``InputData.KUKAUserTechKopPackagesRootPath``.
-    The assemble step writes ``InputData.MBOLPTargetPath``. Omitted
+    The assemble step writes ``xml/`` and ``Config-Files/`` under
+    ``InputData.MBOLPTargetPath``. Omitted
     ``existing_task``, ``pptx_template``, and ``write_powerpoint`` come
     from ``Settings.V5Actions``, ``Settings.Documentation``, and
     ``Settings.DefaultFolders``.
@@ -131,17 +130,11 @@ def _resolve_build_steps(
     steps: Sequence[str] | None,
     include_v5: bool | None,
 ) -> tuple[str, ...]:
-    explicit = steps is not None
-    if explicit:
+    if steps is not None:
         chosen = tuple(str(item).strip() for item in steps if str(item).strip())
-    elif settings.build.steps:
-        chosen = settings.build.steps
     else:
-        chosen = DEFAULT_BUILD_STEPS
-    add_v5 = include_v5
-    if add_v5 is None:
-        add_v5 = False if explicit else settings.v5_actions.include_v5
-    if add_v5:
+        chosen = settings.build.steps
+    if include_v5 is True:
         return _with_v5_steps(chosen)
     if include_v5 is False:
         return tuple(name for name in chosen if not name.startswith("v5-"))

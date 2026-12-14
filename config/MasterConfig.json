@@ -1,399 +1,126 @@
 {
     "InputData": {
-        "KUKAUserTechKopPackagesRootPath": "",
-        "MBOLPTargetPath": "work/06_Source"
+        "KUKAUserTechKopPackagesRootPath": ""
     },
     "Settings": {
-        "KopExtraction": {
-            "IncludeUserXmlWithoutInlineCommands": false
-        },
-        "TechnologyConversion": {
-            "RequireProcessCode": true,
-            "KfdxFolder": "",
-            "CGRFolder": "",
-            "DefaultIcon": "I_GbfPCA_ADH",
-            "Point": {
-                "UdfType": "DCMWld_CAR_Point"
-            },
-            "Curve": {
-                "PointGap": "10"
-            }
-        },
-        "DefaultFolders": {
-            "UserTechs": "work/01_UserTechs",
-            "SortedUserTechs": "work/02_SortedUserTechs",
-            "TechnologyXML": "work/03_TechnologyXML",
-            "SortedTechnologyXML": "work/04_SortedTechnologyXML",
-            "Docs": "work/05_docs",
-            "XmlDelivery": "work/xml"
-        },
         "Build": {
-            "Steps": [
-                "extract",
-                "convert",
-                "source",
-                "docs"
-            ]
-        },
-        "V5Actions": {
-            "IncludeV5": false,
-            "ExistingTask": "keep"
-        },
-        "Documentation": {
-            "WritePowerPoint": true,
-            "PptxTemplate": "config/MBOLP.potx"
+            "Extract": true,
+            "Convert": true,
+            "Source": true,
+            "Docs": true,
+            "V5Process": false,
+            "V5Nonprocess": false
         }
     },
-    "KukaUserTechProcessMapping": [
-        {
-            "UserTech": "iiQKA.ServoGunExternalControl",
-            "ProcessCode": "212",
-            "Icon": "I_DNBIgpSpotWeld"
-        },
-        {
-            "UserTech": "iiQKA.ServoGunExternalControl",
-            "ProcessCode": "232",
-            "Icon": "I_DNBIgpSpotWeld"
-        },
-        {
-            "UserTech": "MB_ServoGunAddOn",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "iiQKA.ServoGunBasic",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "iiQKA.ServoGunRoboSpin",
-            "ProcessCode": "212-A",
-            "Icon": "I_DNBIgpSpotWeld"
-        },
-        {
-            "UserTech": "MB_Gluing",
-            "ProcessCode": "K410"
-        },
-        {
-            "UserTech": "MB_Gluing",
-            "ProcessCode": "K450"
-        },
-        {
-            "UserTech": "MB_Gluing",
-            "ProcessCode": "K460"
-        },
-        {
-            "UserTech": "MB_Gluing",
-            "ProcessCode": "K470"
-        },
-        {
-            "UserTech": "MB_SelfPierceRiveting",
-            "ProcessCode": "S210"
-        },
-        {
-            "UserTech": "MB_SelfPierceRiveting",
-            "ProcessCode": "S240"
-        },
-        {
-            "UserTech": "MB_SelfPierceRiveting",
-            "ProcessCode": "S250"
-        },
-        {
-            "UserTech": "MB_SelfPierceRiveting",
-            "ProcessCode": "S270"
-        },
-        {
-            "UserTech": "MB_Clinching",
-            "ProcessCode": "C110"
-        },
-        {
-            "UserTech": "MB_Clinching",
-            "ProcessCode": "C140"
-        },
-        {
-            "UserTech": "MB_Clinching",
-            "ProcessCode": "C170"
-        },
-        {
-            "UserTech": "MB_ToolChange",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "MB_FlowDrillFastening",
-            "ProcessCode": "D110"
-        },
-        {
-            "UserTech": "MB_FlowDrillFastening",
-            "ProcessCode": "D140"
-        },
-        {
-            "UserTech": "MB_StudWelding",
-            "ProcessCode": "78"
-        },
-        {
-            "UserTech": "MB_Guidance2D",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "MB_GuidanceStacking",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "MB_PartPresent",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "MB_GripperControlAir",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "MB_BlindRivetingWeber",
-            "ProcessCode": "N310"
-        },
-        {
-            "UserTech": "MB_AdjustingScrew",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "MB_GuidanceBestFit",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "MB_FormAndPierce",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "MB_LsrBasic",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "MB_LsrCleanTrumpf",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "MB_LsrPressureWheel",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "MB_LsrRemote",
-            "ProcessCode": "L524"
-        },
-        {
-            "UserTech": "MB_LsrRemote",
-            "ProcessCode": "L524-A"
-        },
-        {
-            "UserTech": "MB_LsrRemote",
-            "ProcessCode": "L527"
-        },
-        {
-            "UserTech": "MB_LsrRemote",
-            "ProcessCode": "L527-A"
-        },
-        {
-            "UserTech": "MB_LsrRemoteOCT",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "MB_LsrScanTec",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "MB_LsrTactile",
-            "ProcessCode": "L525"
-        },
-        {
-            "UserTech": "MB_LsrTactile",
-            "ProcessCode": "L525-A"
-        },
-        {
-            "UserTech": "MB_LsrTrumpfConnect",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "iiQKA.ArcTechAdvanced",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "iiQKA.ArcTechBasic",
-            "ProcessCode": "131"
-        },
-        {
-            "UserTech": "iiQKA.ArcTechBasic",
-            "ProcessCode": "M138"
-        },
-        {
-            "UserTech": "iiQKA.StateControl",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "iiQKA.TouchSense",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "MB_ArcTechAddOn",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "MB_ArcTCPMeasure",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "MB_DoorSealRubber",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "MB_DynamicBuffer",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "MB_FlexGripper",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "MB_GapMeasurement",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "MB_GuidanceVMT",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "MB_HemmingRollerCheck",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "MB_InlineMeasurement",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "MB_QArcWelding",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "MB_QLsrTivis",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "MB_QLsrRobiScan",
-            "ProcessCode": ""
-        },
-        {
-            "UserTech": "MB_GunCheck",
-            "ProcessCode": ""
-        }
-    ],
-    "ProcessCodeTagGroupMapping": [
-        {
-            "ProcessCode": "212",
-            "TagGroupName": "Spotweld"
-        },
-        {
-            "ProcessCode": "232",
-            "TagGroupName": "Arplas"
-        },
-        {
-            "ProcessCode": "212-A",
-            "TagGroupName": "SpotweldAluminium"
-        },
-        {
-            "ProcessCode": "K410",
-            "TagGroupName": "Gluing1K"
-        },
-        {
-            "ProcessCode": "K450",
-            "TagGroupName": "Gluing2K"
-        },
-        {
-            "ProcessCode": "K460",
-            "TagGroupName": "AssemblyGluing1K"
-        },
-        {
-            "ProcessCode": "K470",
-            "TagGroupName": "AssemblyGluing2K"
-        },
-        {
-            "ProcessCode": "S210",
-            "TagGroupName": "SolidPierceRiveting"
-        },
-        {
-            "ProcessCode": "S240",
-            "TagGroupName": "SolidPunchRiveting"
-        },
-        {
-            "ProcessCode": "S250",
-            "TagGroupName": "SelfPierceNut"
-        },
-        {
-            "ProcessCode": "S270",
-            "TagGroupName": "SelfPierceScrew"
-        },
-        {
-            "ProcessCode": "C110",
-            "TagGroupName": "ClinchingWithoutCutting"
-        },
-        {
-            "ProcessCode": "C140",
-            "TagGroupName": "ShearClinching"
-        },
-        {
-            "ProcessCode": "C170",
-            "TagGroupName": "ClinchingWithPrehole"
-        },
-        {
-            "ProcessCode": "D110",
-            "TagGroupName": "FlowdrillWithPrehole",
-            "Color": [196, 98, 0]
-        },
-        {
-            "ProcessCode": "D140",
-            "TagGroupName": "FlowdrillWithoutPrehole",
-            "Color": [255, 128, 0]
-        },
-        {
-            "ProcessCode": "78",
-            "TagGroupName": "StudWelding"
-        },
-        {
-            "ProcessCode": "N310",
-            "TagGroupName": "BlindRivet"
-        },
-        {
-            "ProcessCode": "L524",
-            "TagGroupName": "RobScan"
-        },
-        {
-            "ProcessCode": "L524-A",
-            "TagGroupName": "RobScan Aluminium"
-        },
-        {
-            "ProcessCode": "L527",
-            "TagGroupName": "ScanTec"
-        },
-        {
-            "ProcessCode": "L527-A",
-            "TagGroupName": "ScanTec Aluminium"
-        },
-        {
-            "ProcessCode": "L525",
-            "TagGroupName": "LaserBrazing"
-        },
-        {
-            "ProcessCode": "L525-A",
-            "TagGroupName": "LaserBrazingAluminium"
-        },
-        {
-            "ProcessCode": "131",
-            "TagGroupName": "MIGWelding"
-        },
-        {
-            "ProcessCode": "M138",
-            "TagGroupName": "MIGBrazing"
-        }
-    ],
-    "ProcessTechnologyCodeMapping": [
-        {
-            "ProcessCode": "212",
+    "UserTechs": {
+        "iiQKA.ServoGunExternalControl": {
+            "ProcessCodes": [
+                "212",
+                "232"
+            ]
+        },
+        "MB_ServoGunAddOn": {},
+        "iiQKA.ServoGunBasic": {},
+        "iiQKA.ServoGunRoboSpin": {
+            "ProcessCodes": [
+                "212-A"
+            ]
+        },
+        "MB_Gluing": {
+            "ProcessCodes": [
+                "K410",
+                "K450",
+                "K460",
+                "K470"
+            ]
+        },
+        "MB_SelfPierceRiveting": {
+            "ProcessCodes": [
+                "S210",
+                "S240",
+                "S250",
+                "S270"
+            ]
+        },
+        "MB_Clinching": {
+            "ProcessCodes": [
+                "C110",
+                "C140",
+                "C170"
+            ]
+        },
+        "MB_ToolChange": {},
+        "MB_FlowDrillFastening": {
+            "ProcessCodes": [
+                "D110",
+                "D140"
+            ]
+        },
+        "MB_StudWelding": {
+            "ProcessCodes": [
+                "78"
+            ]
+        },
+        "MB_Guidance2D": {},
+        "MB_GuidanceStacking": {},
+        "MB_PartPresent": {},
+        "MB_GripperControlAir": {},
+        "MB_BlindRivetingWeber": {
+            "ProcessCodes": [
+                "N310"
+            ]
+        },
+        "MB_AdjustingScrew": {},
+        "MB_GuidanceBestFit": {},
+        "MB_FormAndPierce": {},
+        "MB_LsrBasic": {},
+        "MB_LsrCleanTrumpf": {},
+        "MB_LsrPressureWheel": {},
+        "MB_LsrRemote": {
+            "ProcessCodes": [
+                "L524",
+                "L524-A",
+                "L527",
+                "L527-A"
+            ]
+        },
+        "MB_LsrRemoteOCT": {},
+        "MB_LsrScanTec": {},
+        "MB_LsrTactile": {
+            "ProcessCodes": [
+                "L525",
+                "L525-A"
+            ]
+        },
+        "MB_LsrTrumpfConnect": {},
+        "iiQKA.ArcTechAdvanced": {},
+        "iiQKA.ArcTechBasic": {
+            "ProcessCodes": [
+                "131",
+                "M138"
+            ]
+        },
+        "iiQKA.StateControl": {},
+        "iiQKA.TouchSense": {},
+        "MB_ArcTechAddOn": {},
+        "MB_ArcTCPMeasure": {},
+        "MB_DoorSealRubber": {},
+        "MB_DynamicBuffer": {},
+        "MB_FlexGripper": {},
+        "MB_GapMeasurement": {},
+        "MB_GuidanceVMT": {},
+        "MB_HemmingRollerCheck": {},
+        "MB_InlineMeasurement": {},
+        "MB_QArcWelding": {},
+        "MB_QLsrTivis": {},
+        "MB_QLsrRobiScan": {},
+        "MB_GunCheck": {}
+    },
+    "Processes": {
+        "212": {
             "TechnologyCode": "SWP",
-            "Kind": "Point",
+            "ProcessType": "Point",
+            "Icon": "I_DNBIgpSpotWeld",
             "InlineForms": {
                 "Key_PTP_SPOT": {
                     "Tool_PrePostOpenDistance": "-15;-15",
@@ -410,17 +137,19 @@
                     "Tool_PrePostOpenDistance": "-15;-15",
                     "Direction": null
                 }
-            }
+            },
+            "TagGroup": "Spotweld"
         },
-        {
-            "ProcessCode": "232",
+        "232": {
             "TechnologyCode": "SWP",
-            "Kind": "Point"
+            "ProcessType": "Point",
+            "Icon": "I_DNBIgpSpotWeld",
+            "TagGroup": "Arplas"
         },
-        {
-            "ProcessCode": "212-A",
+        "212-A": {
             "TechnologyCode": "SWP",
-            "Kind": "Point",
+            "ProcessType": "Point",
+            "Icon": "I_DNBIgpSpotWeld",
             "InlineForms": {
                 "Key_LIN_SPOT_RS": {
                     "Tool_PrePostOpenDistance": "-15;-15"
@@ -428,363 +157,257 @@
                 "Key_PTP_SPOT_RS": {
                     "Tool_PrePostOpenDistance": "-15;-15"
                 }
-            }
+            },
+            "TagGroup": "SpotweldAluminium"
         },
-        {
-            "ProcessCode": "K410",
+        "K410": {
             "TechnologyCode": "KLB",
-            "Kind": "Curve",
+            "ProcessType": "Curve",
             "DelayIcon": true,
-            "InlineForms": {
-                "GlueInit": {
-                    "TaskPosition": "Begin",
-                    "TagIdent": null
-                },
-                "GlueErrorStop": {
-                    "TaskPosition": "End",
-                    "TagIdent": null
-                },
-                "GlueOn": {
-                    "ActionType": "Trace",
-                    "TagIdent": "_S",
-                    "RelPosition": "1",
-                    "Direction": "After",
-                    "Params": {
-                        "Seam No.": "V5PointNumber"
-                    }
-                },
-                "GlueOff": {
-                    "ActionType": "Trace",
-                    "TagIdent": "_E",
-                    "RelPosition": "2",
-                    "Direction": "Before"
-                }
-            }
+            "InlineForms": "Glue",
+            "TagGroup": "Gluing1K"
         },
-        {
-            "ProcessCode": "K450",
+        "K450": {
             "TechnologyCode": "KLB",
-            "Kind": "Curve",
+            "ProcessType": "Curve",
             "DelayIcon": true,
-            "InlineForms": {
-                "GlueInit": {
-                    "TaskPosition": "Begin",
-                    "TagIdent": null
-                },
-                "GlueErrorStop": {
-                    "TaskPosition": "End",
-                    "TagIdent": null
-                },
-                "GlueOn": {
-                    "ActionType": "Trace",
-                    "TagIdent": "_S",
-                    "RelPosition": "1",
-                    "Direction": "After",
-                    "Params": {
-                        "Seam No.": "V5PointNumber"
-                    }
-                },
-                "GlueOff": {
-                    "ActionType": "Trace",
-                    "TagIdent": "_E",
-                    "RelPosition": "2",
-                    "Direction": "Before"
-                }
-            }
+            "InlineForms": "Glue",
+            "TagGroup": "Gluing2K"
         },
-        {
-            "ProcessCode": "K460",
+        "K460": {
             "TechnologyCode": "KLB",
-            "Kind": "Curve",
+            "ProcessType": "Curve",
             "DelayIcon": true,
-            "InlineForms": {
-                "GlueInit": {
-                    "TaskPosition": "Begin",
-                    "TagIdent": null
-                },
-                "GlueErrorStop": {
-                    "TaskPosition": "End",
-                    "TagIdent": null
-                },
-                "GlueOn": {
-                    "ActionType": "Trace",
-                    "TagIdent": "_S",
-                    "RelPosition": "1",
-                    "Direction": "After",
-                    "Params": {
-                        "Seam No.": "V5PointNumber"
-                    }
-                },
-                "GlueOff": {
-                    "ActionType": "Trace",
-                    "TagIdent": "_E",
-                    "RelPosition": "2",
-                    "Direction": "Before"
-                }
-            }
+            "InlineForms": "Glue",
+            "TagGroup": "AssemblyGluing1K"
         },
-        {
-            "ProcessCode": "K470",
+        "K470": {
             "TechnologyCode": "KLB",
-            "Kind": "Curve",
+            "ProcessType": "Curve",
             "DelayIcon": true,
-            "InlineForms": {
-                "GlueInit": {
-                    "TaskPosition": "Begin",
-                    "TagIdent": null
-                },
-                "GlueErrorStop": {
-                    "TaskPosition": "End",
-                    "TagIdent": null
-                },
-                "GlueOn": {
-                    "ActionType": "Trace",
-                    "TagIdent": "_S",
-                    "RelPosition": "1",
-                    "Direction": "After",
-                    "Params": {
-                        "Seam No.": "V5PointNumber"
-                    }
-                },
-                "GlueOff": {
-                    "ActionType": "Trace",
-                    "TagIdent": "_E",
-                    "RelPosition": "2",
-                    "Direction": "Before"
-                }
-            }
+            "InlineForms": "Glue",
+            "TagGroup": "AssemblyGluing2K"
         },
-        {
-            "ProcessCode": "S210",
+        "S210": {
             "TechnologyCode": "HSN",
-            "Kind": "Point",
+            "ProcessType": "Point",
             "Geo": {
                 "File": "*.cgr",
                 "MATERIAL": "*"
             },
             "AdditionalTag": "Mechanic",
-            "TagCopy": true
-        },
-        {
-            "ProcessCode": "S240",
-            "TechnologyCode": "HSN",
-            "Kind": "Point"
-        },
-        {
-            "ProcessCode": "S250",
-            "TechnologyCode": "HSN",
-            "Kind": "Point",
-            "Geo": "S240\\S250Point.cgr"
-        },
-        {
-            "ProcessCode": "S270",
-            "TechnologyCode": "HSN",
-            "Kind": "Point"
-        },
-        {
-            "ProcessCode": "C110",
-            "TechnologyCode": "CL",
-            "Kind": "Point",
-            "InlineForms": {
-                "Init": {
-                    "Time": "0.2"
-                }
+            "TagGroup": {
+                "Name": "SolidPierceRiveting",
+                "TagCopy": true
             }
         },
-        {
-            "ProcessCode": "C140",
-            "TechnologyCode": "CL",
-            "Kind": "Point",
-            "InlineForms": {
-                "Init": {
-                    "Time": "0.2"
-                }
-            }
+        "S240": {
+            "TechnologyCode": "HSN",
+            "ProcessType": "Point",
+            "TagGroup": "SolidPunchRiveting"
         },
-        {
-            "ProcessCode": "C170",
-            "TechnologyCode": "CL",
-            "Kind": "Point",
-            "InlineForms": {
-                "Init": {
-                    "Time": "0.2"
-                }
-            }
+        "S250": {
+            "TechnologyCode": "HSN",
+            "ProcessType": "Point",
+            "Geo": "S240\\S250Point.cgr",
+            "TagGroup": "SelfPierceNut"
         },
-        {
-            "ProcessCode": "D110",
+        "S270": {
+            "TechnologyCode": "HSN",
+            "ProcessType": "Point",
+            "TagGroup": "SelfPierceScrew"
+        },
+        "C110": {
+            "TechnologyCode": "CL",
+            "ProcessType": "Point",
+            "InlineForms": "Clinch",
+            "TagGroup": "ClinchingWithoutCutting"
+        },
+        "C140": {
+            "TechnologyCode": "CL",
+            "ProcessType": "Point",
+            "InlineForms": "Clinch",
+            "TagGroup": "ShearClinching"
+        },
+        "C170": {
+            "TechnologyCode": "CL",
+            "ProcessType": "Point",
+            "InlineForms": "Clinch",
+            "TagGroup": "ClinchingWithPrehole"
+        },
+        "D110": {
             "TechnologyCode": "SR",
-            "Kind": "Point",
+            "ProcessType": "Point",
             "Geo": {
                 "File": "*.cgr",
                 "Material": "*"
+            },
+            "TagGroup": {
+                "Name": "FlowdrillWithPrehole",
+                "Color": [
+                    196,
+                    98,
+                    0
+                ]
             }
         },
-        {
-            "ProcessCode": "D140",
+        "D140": {
             "TechnologyCode": "SR",
-            "Kind": "Point",
+            "ProcessType": "Point",
             "Geo": {
                 "File": "*.cgr",
                 "MATERIAL": "*"
+            },
+            "TagGroup": {
+                "Name": "FlowdrillWithoutPrehole",
+                "Color": [
+                    255,
+                    128,
+                    0
+                ]
             }
         },
-        {
-            "ProcessCode": "78",
+        "78": {
             "TechnologyCode": "SWB",
-            "Kind": "Point",
-            "Geo": "empty"
+            "ProcessType": "Point",
+            "Geo": "empty",
+            "TagGroup": "StudWelding"
         },
-        {
-            "ProcessCode": "N310",
+        "N310": {
             "TechnologyCode": "SBM",
-            "Kind": "Point"
+            "ProcessType": "Point",
+            "TagGroup": "BlindRivet"
         },
-        {
-            "ProcessCode": "L524",
+        "L524": {
             "TechnologyCode": "LAS",
-            "Kind": "Point",
+            "ProcessType": "Point",
             "Geo": {
                 "File": "*.cgr",
                 "Pattern": "*"
-            }
+            },
+            "TagGroup": "RobScan"
         },
-        {
-            "ProcessCode": "L524-A",
+        "L524-A": {
             "TechnologyCode": "LAS",
-            "Kind": "Point",
+            "ProcessType": "Point",
             "Geo": {
                 "File": "*.cgr",
                 "Pattern": "*"
-            }
+            },
+            "TagGroup": "RobScan Aluminium"
         },
-        {
-            "ProcessCode": "L525",
+        "L525": {
             "TechnologyCode": "LAS",
-            "Kind": "Curve",
-            "CommandKind": "Point"
+            "ProcessType": "Curve",
+            "CommandKind": "Point",
+            "TagGroup": "LaserBrazing"
         },
-        {
-            "ProcessCode": "L525-A",
+        "L525-A": {
             "TechnologyCode": "LAS",
-            "Kind": "Curve",
-            "CommandKind": "Point"
+            "ProcessType": "Curve",
+            "CommandKind": "Point",
+            "TagGroup": "LaserBrazingAluminium"
         },
-        {
-            "ProcessCode": "L527",
+        "L527": {
             "TechnologyCode": "LAS",
-            "Kind": "Point",
-            "Geo": "empty"
+            "ProcessType": "Point",
+            "Geo": "empty",
+            "TagGroup": "ScanTec"
         },
-        {
-            "ProcessCode": "L527-A",
+        "L527-A": {
             "TechnologyCode": "LAS",
-            "Kind": "Point",
-            "Geo": false
+            "ProcessType": "Point",
+            "Geo": false,
+            "TagGroup": "ScanTec Aluminium"
         },
-        {
-            "ProcessCode": "131",
+        "131": {
             "TechnologyCode": "SWM",
-            "Kind": "Curve",
+            "ProcessType": "Curve",
+            "InlineForms": "MIG",
             "Geo": "none",
-            "InlineForms": {
-                "ArcSeamStatement#keyIlfTyp_ArcOnPTP": {
-                    "Time": "1.0",
-                    "OLPInfo": "OLPMoveAction",
-                    "Direction": "After"
-                },
-                "ArcSeamStatement#keyIlfTyp_ArcOnLIN": {
-                    "Time": "1.0",
-                    "OLPInfo": "OLPMoveAction",
-                    "Direction": "After"
-                },
-                "ArcSeamStatement#keyIlfTyp_ArcMoveLIN": {
-                    "Time": "1.5",
-                    "OLPInfo": "OLPMoveAction",
-                    "Direction": "After",
-                    "RelPosition": "1",
-                    "TagIdent": "_E"
-                },
-                "ArcSeamStatement#keyIlfTyp_ArcOffLIN": {
-                    "OLPInfo": "OLPMoveAction",
-                    "Direction": "After",
-                    "RelPosition": "1"
-                },
-                "ArcSwitch": {
-                    "Direction": "After"
-                },
-                "ServicePosition": {
-                    "Direction": "After"
-                },
-                "ArcTcpCheck": {
-                    "TaskPosition": "Begin",
-                    "Position": "1",
-                    "Direction": "After",
-                    "TagIdent": null,
-                    "RelPosition": null
+            "TagGroup": "MIGWelding"
+        },
+        "M138": {
+            "TechnologyCode": "SWW",
+            "ProcessType": "Curve",
+            "InlineForms": "MIG",
+            "Geo": "none",
+            "TagGroup": "MIGBrazing"
+        }
+    },
+    "InlineForms": {
+        "Glue": {
+            "GlueInit": {
+                "TaskPosition": "Begin",
+                "TagIdent": null
+            },
+            "GlueErrorStop": {
+                "TaskPosition": "End",
+                "TagIdent": null
+            },
+            "GlueOn": {
+                "ActionType": "Trace",
+                "TagIdent": "_S",
+                "RelPosition": 1,
+                "Direction": "After",
+                "Params": {
+                    "Seam No.": "V5PointNumber"
                 }
+            },
+            "GlueOff": {
+                "ActionType": "Trace",
+                "TagIdent": "_E",
+                "RelPosition": 2,
+                "Direction": "Before"
             }
         },
-        {
-            "ProcessCode": "M138",
-            "TechnologyCode": "SWW",
-            "Kind": "Curve",
-            "Geo": "none",
-            "InlineForms": {
-                "ArcSeamStatement#keyIlfTyp_ArcOnPTP": {
-                    "Time": "1.0",
-                    "OLPInfo": "OLPMoveAction",
-                    "Direction": "After"
-                },
-                "ArcSeamStatement#keyIlfTyp_ArcOnLIN": {
-                    "Time": "1.0",
-                    "OLPInfo": "OLPMoveAction",
-                    "Direction": "After"
-                },
-                "ArcSeamStatement#keyIlfTyp_ArcMoveLIN": {
-                    "Time": "1.5",
-                    "OLPInfo": "OLPMoveAction",
-                    "Direction": "After",
-                    "RelPosition": "1",
-                    "TagIdent": "_E"
-                },
-                "ArcSeamStatement#keyIlfTyp_ArcOffLIN": {
-                    "OLPInfo": "OLPMoveAction",
-                    "Direction": "After",
-                    "RelPosition": "1"
-                },
-                "ArcSwitch": {
-                    "Direction": "After"
-                },
-                "ServicePosition": {
-                    "Direction": "After"
-                },
-                "ArcTcpCheck": {
-                    "TaskPosition": "Begin",
-                    "Position": "1",
-                    "Direction": "After",
-                    "TagIdent": null,
-                    "RelPosition": null
-                }
+        "Clinch": {
+            "Init": {
+                "Time": 0.2
+            }
+        },
+        "MIG": {
+            "ArcSeamStatement#keyIlfTyp_ArcMoveLIN": {
+                "Direction": "After",
+                "OLPInfo": "OLPMoveAction",
+                "RelPosition": 1,
+                "TagIdent": "_E",
+                "Time": 1.5
+            },
+            "ArcSeamStatement#keyIlfTyp_ArcOffLIN": {
+                "Direction": "After",
+                "OLPInfo": "OLPMoveAction",
+                "RelPosition": 1
+            },
+            "ArcSeamStatement#keyIlfTyp_ArcOnLIN": {
+                "Direction": "After",
+                "OLPInfo": "OLPMoveAction",
+                "Time": 1.0
+            },
+            "ArcSeamStatement#keyIlfTyp_ArcOnPTP": {
+                "Direction": "After",
+                "OLPInfo": "OLPMoveAction",
+                "Time": 1.0
+            },
+            "ArcSwitch": {
+                "Direction": "After"
+            },
+            "ArcTcpCheck": {
+                "Direction": "After",
+                "Position": 1,
+                "RelPosition": null,
+                "TagIdent": null,
+                "TaskPosition": "Begin"
+            },
+            "ServicePosition": {
+                "Direction": "After"
             }
         }
-    ],
+    },
     "KukaUserTechSorting": {
-        "KukaMatch": [
-            "iiQKA",
-            "iiQa"
-        ],
-        "MBMatch": [
-            "MB_"
-        ],
         "NoDelivery": [
             "MB_BaseProject",
             "StateControl"
-        ],
-        "Aliases": {
-            "MB_SPRiveting": "MB_SelfPierceRiveting",
-            "MB_BlindRivetWeber": "MB_BlindRivetingWeber",
-            "MB_FlowDrillFasten": "MB_FlowDrillFastening"
-        }
+        ]
     }
 }

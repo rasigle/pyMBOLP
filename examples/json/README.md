@@ -5,7 +5,8 @@ Same steps as ``examples/local/``. Every path and knob comes from
 ``Layout.from_root(config=...)``; they do not call ``default_layout()``.
 
 Set ``InputData.KUKAUserTechKopPackagesRootPath`` before extract or build.
-The assembled package is ``InputData.MBOLPTargetPath``.
+The assembled package is ``InputData.MBOLPTargetPath`` (sibling ``xml/``
+and ``Config-Files/``).
 
 ```powershell
 uv run python examples/json/01_extract_usertech.py

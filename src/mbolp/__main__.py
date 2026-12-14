@@ -152,7 +152,7 @@ def main(argv: list[str] | None = None) -> int:
 
     source_parser = sub.add_parser(
         "source",
-        help="Step 3: assemble the MBOLP package (InputData.MBOLPTargetPath).",
+        help="Step 3: assemble xml/ and Config-Files/ under InputData.MBOLPTargetPath.",
     )
     _add_root(source_parser)
     _add_config(source_parser)
@@ -231,7 +231,7 @@ def main(argv: list[str] | None = None) -> int:
 
     build_parser = sub.add_parser(
         "build",
-        help="Run the pipeline from MasterConfig.json. Override steps with --v5 / --no-v5.",
+        help="Run the pipeline from MasterConfig Settings.Build switches. Override V5 with --v5 / --no-v5.",
     )
     _add_root(build_parser)
     _add_config(build_parser)
@@ -246,7 +246,7 @@ def main(argv: list[str] | None = None) -> int:
         "--v5",
         action=argparse.BooleanOptionalAction,
         default=None,
-        help="Include or skip V5 steps (default: Settings.V5Actions.IncludeV5).",
+        help="Include or skip V5 steps (default: Settings.Build.V5Process / V5Nonprocess).",
     )
     build_parser.add_argument(
         "--no-pptx",
