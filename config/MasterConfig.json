@@ -280,7 +280,7 @@
         },
         "L524": {
             "TechnologyCode": "LAS",
-            "ProcessType": "Point",
+            "ProcessType": "Curve",
             "Geo": {
                 "File": "*.cgr",
                 "Pattern": "*"
@@ -289,7 +289,7 @@
         },
         "L524-A": {
             "TechnologyCode": "LAS",
-            "ProcessType": "Point",
+            "ProcessType": "Curve",
             "Geo": {
                 "File": "*.cgr",
                 "Pattern": "*"
@@ -310,13 +310,13 @@
         },
         "L527": {
             "TechnologyCode": "LAS",
-            "ProcessType": "Point",
+            "ProcessType": "Curve",
             "Geo": "empty",
             "TagGroup": "ScanTec"
         },
         "L527-A": {
             "TechnologyCode": "LAS",
-            "ProcessType": "Point",
+            "ProcessType": "Curve",
             "Geo": false,
             "TagGroup": "ScanTec Aluminium"
         },
