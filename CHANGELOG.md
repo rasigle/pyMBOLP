@@ -15,6 +15,7 @@ All notable changes to the `pyMBOLP` project are recorded here.
 
 #### Configuration (`MasterConfig.json`)
 
+- `Settings.TechnologyConversion.KfdxFolder` selects the parent folder written on `ActionCommand.kfdxFile`. Omit / `""` / `"package"` keeps the versioned package folder (`MB_BlindRivetWeber_9.0.2.21\file.xml`). `"sorted"` uses the `Kuka` / `MB` sort buckets. A string is a global prefix. An object maps buckets to prefixes (`{"Kuka": "Kuka", "MB": "MB"}`).
 - Options are now grouped under `Settings`: `KopExtraction`, `TechnologyConversion`, `DefaultFolders`, `Build`, `V5Actions` and `Documentation`. `Settings` is optional.
 - Input and output paths are now under `InputData`:
   - `KUKAUserTechKopPackagesRootPath` (required): folder with `.kop` files, replaces `Kops`.

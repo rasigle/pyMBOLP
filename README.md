@@ -57,7 +57,9 @@ RelTransformation. ActionCommand layout follows `ProcessType` unless
 `CommandKind` is set. `DelayIcon` writes the default icon onto curve delay
 commands. JSON `null` clears a field.
 `Geo` overrides only the files that differ (`empty`, `none`, `false`, a path,
-or File plus Material/MATERIAL/Pattern). `CGRFolder` is the fastener directory
+or File plus Material/MATERIAL/Pattern). `KfdxFolder` is the parent folder
+written on `ActionCommand.kfdxFile` (`MB\file.xml`, `Kuka\file.xml`, or the
+versioned package folder). `CGRFolder` is the fastener directory
 GeoFile paths are resolved against (`C110\C110Point.cgr`, `L524\*.cgr`).
 Convert fails when that folder is set and a CGR is missing. `AdditionalTag` is
 `Mechanic` or inferred Robscan for LAS. Extend the tables as packages are
@@ -96,6 +98,7 @@ flags override JSON when you pass them.
   },
   "TechnologyConversion": {
     "RequireProcessCode": true,
+    "KfdxFolder": { "Kuka": "Kuka", "MB": "MB" },
     "CGRFolder": "",
     "DefaultIcon": "I_GbfPCA_ADH",
     "Point": { "UdfType": "DCMWld_CAR_Point" },

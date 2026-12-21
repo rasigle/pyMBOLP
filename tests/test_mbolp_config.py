@@ -7,7 +7,9 @@ import pytest
 
 from mbolp.config import (
     classify_usertech_bucket,
+    converter_kfdx_folder,
     iter_nonprocess_xmls,
+    kfdx_folder_is_per_package,
     load_build_settings,
     load_conversion_settings,
     load_master_config,
@@ -17,6 +19,7 @@ from mbolp.config import (
     mapping_rows_for,
     nonprocess_usertechs,
     process_usertechs,
+    resolve_kfdx_folder,
     usertech_has_inline_commands,
     usertech_key,
     usertech_version,
@@ -299,7 +302,7 @@ class TestMasterConfig:
     def test_conversion_settings_load_from_master_config(self) -> None:
         settings = load_conversion_settings()
         assert settings.require_process_code is True
-        assert settings.kfdx_folder is None
+        assert settings.kfdx_folder == {"Kuka": "Kuka", "MB": "MB"}
         assert settings.default_point_gap == "10"
         assert settings.default_icon == "I_GbfPCA_ADH"
         assert settings.default_udf_type == "DCMWld_CAR_Point"
@@ -329,6 +332,45 @@ class TestMasterConfig:
         assert settings.default_point_gap == "5"
         assert settings.default_icon == "I_Custom"
         assert settings.default_udf_type == "CUSTOM_UDF"
+
+    def test_conversion_settings_read_kfdx_folder_map(self, tmp_path: Path) -> None:
+        config = tmp_path / "MasterConfig.json"
+        config.write_text(
+            json.dumps(
+                {
+                    "Settings": {
+                        "TechnologyConversion": {
+                            "KfdxFolder": {"Kuka": "Kuka", "MB": "MB"},
+                        }
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        settings = load_conversion_settings(config)
+        assert settings.kfdx_folder == {"Kuka": "Kuka", "MB": "MB"}
+
+    def test_conversion_settings_read_kfdx_folder_sorted(self, tmp_path: Path) -> None:
+        config = tmp_path / "MasterConfig.json"
+        config.write_text(
+            json.dumps(
+                {"Settings": {"TechnologyConversion": {"KfdxFolder": "sorted"}}}
+            ),
+            encoding="utf-8",
+        )
+        settings = load_conversion_settings(config)
+        assert settings.kfdx_folder == "sorted"
+
+    def test_conversion_settings_empty_kfdx_folder_is_package(
+        self, tmp_path: Path
+    ) -> None:
+        config = tmp_path / "MasterConfig.json"
+        config.write_text(
+            json.dumps({"Settings": {"TechnologyConversion": {"KfdxFolder": ""}}}),
+            encoding="utf-8",
+        )
+        settings = load_conversion_settings(config)
+        assert settings.kfdx_folder is None
 
     def test_conversion_settings_read_point_and_curve(self, tmp_path: Path) -> None:
         config = tmp_path / "MasterConfig.json"
@@ -718,4 +760,55 @@ class TestClassifyUserTech:
         assert (
             classify_usertech_bucket("TCP.control_1.1.0.22", maps, rules)
             == "NoProcCode"
+        )
+
+
+class TestKfdxFolder:
+    def test_global_prefix_and_package_tokens(self) -> None:
+        assert resolve_kfdx_folder("MB_BlindRivetWeber_9.0.2.21", None) is None
+        assert resolve_kfdx_folder("MB_BlindRivetWeber_9.0.2.21", "package") is None
+        assert resolve_kfdx_folder("MB_BlindRivetWeber_9.0.2.21", "MB") == "MB"
+        assert converter_kfdx_folder(None) is None
+        assert converter_kfdx_folder("package") is None
+        assert converter_kfdx_folder("sorted") is None
+        assert converter_kfdx_folder("MB") == "MB"
+        assert converter_kfdx_folder({"Kuka": "Kuka", "MB": "MB"}) is None
+        assert kfdx_folder_is_per_package("sorted") is True
+        assert kfdx_folder_is_per_package({"MB": "MB"}) is True
+        assert kfdx_folder_is_per_package("MB") is False
+        assert kfdx_folder_is_per_package(None) is False
+
+    def test_sorted_uses_kuka_and_mb_buckets(self) -> None:
+        maps = load_master_config()
+        rules = load_sort_rules()
+        assert (
+            resolve_kfdx_folder("MB_BlindRivetWeber_9.0.2.21", "sorted", maps, rules)
+            == "MB"
+        )
+        assert (
+            resolve_kfdx_folder("iiQKA.ArcTechBasic_5.3.0.108", "sorted", maps, rules)
+            == "Kuka"
+        )
+
+    def test_bucket_map_and_package_fallback(self) -> None:
+        maps = load_master_config()
+        rules = load_sort_rules()
+        spec = {"Kuka": "Kuka", "MB": "MB"}
+        assert (
+            resolve_kfdx_folder("MB_BlindRivetWeber_9.0.2.21", spec, maps, rules)
+            == "MB"
+        )
+        assert (
+            resolve_kfdx_folder("iiQKA.ArcTechBasic_5.3.0.108", spec, maps, rules)
+            == "Kuka"
+        )
+        assert resolve_kfdx_folder("MB_ToolChange_9.0.0.23", spec, maps, rules) is None
+        assert (
+            resolve_kfdx_folder(
+                "MB_BlindRivetWeber_9.0.2.21",
+                {"MB": "package", "Kuka": "Kuka"},
+                maps,
+                rules,
+            )
+            is None
         )

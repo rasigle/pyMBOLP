@@ -9,7 +9,10 @@
         },
         "TechnologyConversion": {
             "RequireProcessCode": true,
-            "KfdxFolder": "",
+            "KfdxFolder": {
+                "Kuka": "Kuka",
+                "MB": "MB"
+            },
             "CGRFolder": "",
             "DefaultIcon": "I_GbfPCA_ADH",
             "Point": {

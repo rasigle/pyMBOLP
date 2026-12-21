@@ -7,6 +7,7 @@ import shutil
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from pykuka.usertech import (
     has_teachable_inline_forms,
@@ -96,6 +97,11 @@ class KopExtractionSettings:
 PipelineOptions = KopExtractionSettings
 
 
+KfdxFolderSpec = str | dict[str, str] | None
+KFDX_FOLDER_PACKAGE_TOKENS = frozenset({"package", "source", "parent", "inferred"})
+KFDX_FOLDER_SORTED_TOKENS = frozenset({"sorted", "bucket"})
+
+
 @dataclass(frozen=True, slots=True)
 class ConversionSettings:
     """MasterConfig ``Settings.TechnologyConversion`` knobs.
@@ -104,10 +110,14 @@ class ConversionSettings:
     ``DefaultUdfType``). ``default_point_gap`` comes from ``Curve.PointGap``
     (fallback ``DefaultPointGap``). ``cgr_folder`` is the directory GeoFile
     paths are resolved against (``CGRFolder``, fallback ``Pathtofasteners``).
+    ``kfdx_folder`` is the parent folder written on ``ActionCommand.kfdxFile``:
+    omitted / ``package`` keeps the versioned package folder, ``sorted`` uses
+    the ``Kuka`` / ``MB`` sort buckets, a string is a global prefix, and an
+    object maps those buckets to prefixes.
     """
 
     require_process_code: bool = True
-    kfdx_folder: str | None = None
+    kfdx_folder: KfdxFolderSpec = None
     cgr_folder: str | None = None
     default_point_gap: str = DEFAULT_POINT_GAP
     default_icon: str | None = DEFAULT_ICON
@@ -264,7 +274,7 @@ def load_settings(path: Path | str | None = None) -> Settings:
                 ),
                 defaults.technology_conversion.require_process_code,
             ),
-            kfdx_folder=_optional_str(
+            kfdx_folder=_parse_kfdx_folder(
                 _first_mapping_value(conversion, "KfdxFolder", "kfdx_folder")
             ),
             cgr_folder=_optional_str(
@@ -316,6 +326,74 @@ def load_conversion_settings(
 ) -> ConversionSettings:
     """Load ``Settings.TechnologyConversion``, or the built-in defaults."""
     return load_settings(path).technology_conversion
+
+
+def kfdx_folder_is_per_package(spec: KfdxFolderSpec) -> bool:
+    """True when ``kfdxFile`` must be resolved from the package sort bucket."""
+    if isinstance(spec, Mapping):
+        return True
+    if spec is None:
+        return False
+    return spec.strip().casefold() in KFDX_FOLDER_SORTED_TOKENS
+
+
+def converter_kfdx_folder(spec: KfdxFolderSpec) -> str | None:
+    """Single prefix passed to ``KukaToErtcConverter``, or ``None``.
+
+    ``None`` means infer from the package folder, or resolve per package when
+    :func:`kfdx_folder_is_per_package` is true.
+    """
+    if spec is None or isinstance(spec, Mapping):
+        return None
+    folded = spec.strip().casefold()
+    if folded in KFDX_FOLDER_PACKAGE_TOKENS or folded in KFDX_FOLDER_SORTED_TOKENS:
+        return None
+    return spec
+
+
+def resolve_kfdx_folder(
+    folder_name: str,
+    spec: KfdxFolderSpec,
+    maps: UserTechMaps | None = None,
+    rules: SortRules | None = None,
+    *,
+    xml_name: str | None = None,
+) -> str | None:
+    """Return the ``kfdxFile`` parent folder, or ``None`` to infer it.
+
+    ``None`` / ``package`` keeps the versioned package folder
+    (``MB_BlindRivetWeber_9.0.2.21``). ``sorted`` uses the sort bucket
+    (``MB``, ``Kuka``). A string is a global prefix. A mapping looks up the
+    bucket; a missing key or ``package`` value falls back to the package
+    folder.
+    """
+    if spec is None:
+        return None
+    if isinstance(spec, Mapping):
+        bucket = classify_usertech_bucket(
+            folder_name, maps or UserTechMaps(), rules, xml_name=xml_name
+        )
+        raw = _mapping_get_ci(spec, bucket)
+        if raw is None:
+            return None
+        return _kfdx_token_or_folder(raw, bucket)
+    return _kfdx_token_or_folder(
+        spec,
+        classify_usertech_bucket(
+            folder_name, maps or UserTechMaps(), rules, xml_name=xml_name
+        ),
+    )
+
+
+def resolve_kfdx_folder_for_package(
+    package: Any,
+    spec: KfdxFolderSpec,
+    maps: UserTechMaps | None = None,
+    rules: SortRules | None = None,
+) -> str | None:
+    """:func:`resolve_kfdx_folder` using a loaded KUKA ``TechPackage``."""
+    folder_name, xml_name = _tech_package_location(package)
+    return resolve_kfdx_folder(folder_name, spec, maps, rules, xml_name=xml_name)
 
 
 def load_build_settings(path: Path | str | None = None) -> BuildSettings:
@@ -435,6 +513,48 @@ def _assert_safe_clean(path: Path, layout: Layout) -> None:
         if item_resolved == resolved:
             raise ValueError(f"Refusing to clean {path}.")
         raise ValueError(f"Refusing to clean {path} (contains {item}).")
+
+
+def _parse_kfdx_folder(value: object) -> KfdxFolderSpec:
+    if isinstance(value, Mapping):
+        folders: dict[str, str] = {}
+        for key, item in value.items():
+            name = str(key).strip()
+            text = _optional_str(item)
+            if name and text is not None:
+                folders[name] = text
+        return folders or None
+    return _optional_str(value)
+
+
+def _kfdx_token_or_folder(raw: str, bucket: str) -> str | None:
+    folded = raw.strip().casefold()
+    if not folded or folded in KFDX_FOLDER_PACKAGE_TOKENS:
+        return None
+    if folded in KFDX_FOLDER_SORTED_TOKENS:
+        return bucket
+    return raw.strip()
+
+
+def _mapping_get_ci(source: Mapping[str, str], key: str) -> str | None:
+    if key in source:
+        return source[key]
+    folded = key.casefold()
+    for name, value in source.items():
+        if name.casefold() == folded:
+            return value
+    return None
+
+
+def _tech_package_location(package: Any) -> tuple[str, str | None]:
+    source = getattr(package, "source_path", None)
+    xml_name: str | None = None
+    folder_name = str(getattr(package, "name", "") or "")
+    if isinstance(source, Path):
+        xml_name = source.name
+        if source.parent.name:
+            folder_name = source.parent.name
+    return folder_name, xml_name
 
 
 def _mapping_child(source: Mapping[str, object], *keys: str) -> Mapping[str, object]:

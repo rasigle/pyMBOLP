@@ -58,11 +58,21 @@ the defaults below.
 | Key | Type | Default | Role |
 | --- | --- | --- | --- |
 | `RequireProcessCode` | bool | `true` | Convert only packages that map to a ProcessCode |
-| `KfdxFolder` | string | inferred from the package path | KFDX parent folder |
+| `KfdxFolder` | string or object | inferred from the package path | Parent folder written on `ActionCommand.kfdxFile` (see below) |
 | `CGRFolder` | string | unset (skip check) | Fastener CGR lookup root. Relative paths join the current working directory (or `--root`). |
 | `DefaultIcon` | string | `I_GbfPCA_ADH` | Default ActionCommand icon |
 | `Point` | object | see child | Point-process defaults |
 | `Curve` | object | see child | Curve-process defaults |
+
+`KfdxFolder` is the first segment of `kfdxFile` (`MB\MB_BlindRivetWeberStatements.xml`).
+The XML file name is always the UserTech file name.
+
+| Value | `kfdxFile` prefix |
+| --- | --- |
+| omitted / `""` / `"package"` | versioned package folder (`MB_BlindRivetWeber_9.0.2.21`, `iiQKA.ArcTechBasic_5.3.0.108`) |
+| `"sorted"` | sort bucket from `KukaUserTechSorting` (`MB`, `Kuka`) |
+| string (`"MB"`) | that prefix on every package |
+| object | map bucket → prefix. Example: `{"Kuka": "Kuka", "MB": "MB"}`. A missing key or `"package"` value keeps the versioned package folder |
 
 #### Settings.TechnologyConversion.Point
 

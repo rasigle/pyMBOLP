@@ -352,6 +352,163 @@ class TestConvertUsertech:
         assert captured["init"]["default_udf_type"] == "TEST_UDF"
         assert captured["init"]["cgr_folder"] == tmp_path / "fastener"
 
+    def test_kfdx_folder_map_is_resolved_per_package(
+        self, tmp_path: Path, monkeypatch: Any
+    ) -> None:
+        captured: dict[str, Any] = {}
+
+        class FakeConverter:
+            def __init__(self, **kwargs: Any) -> None:
+                captured["init"] = kwargs
+
+            def convert_directory(self, root: Path, **kwargs: Any) -> SimpleNamespace:
+                captured["kwargs"] = kwargs
+                return SimpleNamespace(failures=[], configs=[], written=[], skipped=[])
+
+        monkeypatch.setattr("mbolp.steps.convert.KukaToErtcConverter", FakeConverter)
+        usertechs = tmp_path / "UserTechs"
+        usertechs.mkdir()
+        config = tmp_path / "MasterConfig.json"
+        config.write_text(
+            json.dumps(
+                {
+                    "Settings": {
+                        "TechnologyConversion": {
+                            "KfdxFolder": {"Kuka": "Kuka", "MB": "MB"},
+                        }
+                    },
+                    "UserTechs": {},
+                }
+            ),
+            encoding="utf-8",
+        )
+        convert_usertech_to_ertc(
+            usertechs,
+            tmp_path / "out",
+            config=config,
+            layout=Layout.from_root(tmp_path),
+        )
+        assert captured["init"]["kfdx_folder"] is None
+        assert captured["kwargs"]["kfdx_folder"] is None
+
+    def test_kfdx_folder_map_writes_mb_and_kuka_prefixes(self, tmp_path: Path) -> None:
+        mb = tmp_path / "UserTechs" / "KSS9-MercedesPackages" / "MB_Clinching_9.0.3.92"
+        kuka = (
+            tmp_path
+            / "UserTechs"
+            / "KSS9-KukaLicensePackages"
+            / "iiQKA.ArcTechBasic_5.3.0.108"
+        )
+        mb.mkdir(parents=True)
+        kuka.mkdir(parents=True)
+        (mb / "MB_ClinchingStatement.xml").write_text(SAMPLE_XML, encoding="utf-8")
+        (kuka / "ArcSeam.xml").write_text(SAMPLE_XML, encoding="utf-8")
+        config = tmp_path / "MasterConfig.json"
+        config.write_text(
+            json.dumps(
+                {
+                    "Settings": {
+                        "TechnologyConversion": {
+                            "RequireProcessCode": True,
+                            "KfdxFolder": {"Kuka": "Kuka", "MB": "MB"},
+                        }
+                    },
+                    "UserTechs": {
+                        "MB_Clinching": {"ProcessCodes": ["C110"]},
+                        "iiQKA.ArcTechBasic": {"ProcessCodes": ["131"]},
+                    },
+                    "Processes": {
+                        "C110": {
+                            "TechnologyCode": "CL",
+                            "ProcessType": "Point",
+                        },
+                        "131": {
+                            "TechnologyCode": "SWM",
+                            "ProcessType": "Curve",
+                        },
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        result = convert_usertech_to_ertc(
+            tmp_path / "UserTechs",
+            tmp_path / "out",
+            config=config,
+            layout=Layout.from_root(tmp_path),
+        )
+        assert result.ok
+        mb_xml = (
+            tmp_path
+            / "out"
+            / "KSS9-MercedesPackages"
+            / "MB_Clinching_9.0.3.92"
+            / "Technology#C110.xml"
+        )
+        kuka_xml = (
+            tmp_path
+            / "out"
+            / "KSS9-KukaLicensePackages"
+            / "iiQKA.ArcTechBasic_5.3.0.108"
+            / "Technology#131.xml"
+        )
+        assert 'kfdxFile="MB\\MB_ClinchingStatement.xml"' in mb_xml.read_text(
+            encoding="utf-8"
+        )
+        assert 'kfdxFile="Kuka\\ArcSeam.xml"' in kuka_xml.read_text(encoding="utf-8")
+
+    def test_kfdx_folder_package_keeps_versioned_folder(self, tmp_path: Path) -> None:
+        pkg = (
+            tmp_path
+            / "UserTechs"
+            / "KSS9-MercedesPackages"
+            / "MB_BlindRivetWeber_9.0.2.21"
+        )
+        pkg.mkdir(parents=True)
+        (pkg / "MB_BlindRivetWeberStatements.xml").write_text(
+            SAMPLE_XML, encoding="utf-8"
+        )
+        config = tmp_path / "MasterConfig.json"
+        config.write_text(
+            json.dumps(
+                {
+                    "Settings": {
+                        "TechnologyConversion": {
+                            "KfdxFolder": "package",
+                        }
+                    },
+                    "UserTechs": {
+                        "MB_BlindRivetWeber": {"ProcessCodes": ["N310"]},
+                    },
+                    "Processes": {
+                        "N310": {
+                            "TechnologyCode": "SBM",
+                            "ProcessType": "Point",
+                        }
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        result = convert_usertech_to_ertc(
+            tmp_path / "UserTechs",
+            tmp_path / "out",
+            config=config,
+            layout=Layout.from_root(tmp_path),
+        )
+        assert result.ok
+        xml = (
+            tmp_path
+            / "out"
+            / "KSS9-MercedesPackages"
+            / "MB_BlindRivetWeber_9.0.2.21"
+            / "Technology#N310.xml"
+        )
+        assert (
+            'kfdxFile="MB_BlindRivetWeber_9.0.2.21\\MB_BlindRivetWeberStatements.xml"'
+            in xml.read_text(encoding="utf-8")
+        )
+
     def test_flattens_technology_xml_into_sorted_folder(self, tmp_path: Path) -> None:
         tree = tmp_path / "03_TechnologyXML" / "KSS9-MercedesPackages" / "MB_Gluing"
         tree.mkdir(parents=True)
