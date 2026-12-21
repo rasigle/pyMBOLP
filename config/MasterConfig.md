@@ -299,7 +299,7 @@ Optional. Missing keys use the built-in defaults.
 | --- | --- | --- | --- |
 | `KukaMatch` | array of string | `iiQKA`, `iiQa` | Folder-name prefixes sorted into `Kuka` |
 | `MBMatch` | array of string | `MB_` | Folder-name prefixes sorted into `MB` |
-| `NoDelivery` | array of string | `MB_BaseProject` | Packages sorted into `NoDelivery`. A token matches the version-stripped package name or its last dotted segment (`StateControl` matches `iiQKA.StateControl`). |
+| `NoDelivery` | array of string | `MB_BaseProject` | Tokens contained in a KOP package folder name send every XML in that package to `NoDelivery` (`MB_BaseProject` matches `MB_BaseProject_20261208_125945_90.0.17.200`; `StateControl` matches `iiQKA.StateControl`). A token contained in an XML file name sends that single file. |
 | `Aliases` | object | `MB_SPRiveting` → `MB_SelfPierceRiveting`, `MB_BlindRivetWeber` → `MB_BlindRivetingWeber`, `MB_FlowDrillFasten` → `MB_FlowDrillFastening` | Extracted folder name → `UserTechs` key |
 
 Work-folder names stay `01_UserTechs` / `02_SortedUserTechs`. Sort buckets are

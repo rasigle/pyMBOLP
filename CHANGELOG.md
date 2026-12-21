@@ -28,6 +28,10 @@ All notable changes to pyertcactions are recorded here.
 
 ### Changed
 
+- `KukaUserTechSorting.NoDelivery` tokens match by substring in the KOP
+  package folder name (every XML in that package) or in an XML file name
+  (that file only). Timestamped `MB_BaseProject_*` folders and
+  `StateControl.xml` now sort to `NoDelivery`.
 - Relative folder paths in MasterConfig (`DefaultFolders`,
   `InputData.KUKAUserTechKopPackagesRootPath`, `InputData.MBOLPTargetPath`,
   `CGRFolder`, and the PowerPoint template) join the current working
@@ -70,9 +74,11 @@ All notable changes to pyertcactions are recorded here.
   Assemble writes sibling `xml/` (sorted KUKA UserTech XML) and
   `Config-Files/` (flat `Technology#*.xml`) under
   `InputData.MBOLPTargetPath`, matching `MBOLP_V4.1`.
-  `KukaUserTechSorting.NoDelivery` tokens match the package name or the
-  last dotted segment, so `StateControl` sorts `iiQKA.StateControl` into
-  `NoDelivery`.
+  `KukaUserTechSorting.NoDelivery` tokens match by substring: contained in
+  a KOP package folder name (every XML in that package) or in an XML file
+  name (that file only). `MB_BaseProject` matches timestamped folders such
+  as `MB_BaseProject_20261208_125945_90.0.17.200`; `StateControl` matches
+  `iiQKA.StateControl` and `StateControl.xml`.
 - Standard-Tech_KSS9 GeoConfiguration and AdditionalTagConfiguration are
   reproduced from ProcessType defaults plus compact Geo overrides (`empty`,
   `none`, `false`, a CGR path, or File + Material/MATERIAL/Pattern).

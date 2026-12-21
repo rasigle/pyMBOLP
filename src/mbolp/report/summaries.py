@@ -96,7 +96,7 @@ def summarize_process_xml(
             package=package,
             kind=KIND_PROCESS,
             source_path=path,
-            bucket=_bucket(package, maps, rules),
+            bucket=_bucket(package, maps, rules, xml_name=path.name),
             package_folder=folder_name,
             package_version=version,
         )
@@ -146,7 +146,7 @@ def summarize_process_xml(
         tk=tk or mapped_tk,
         icon=(icons[0] if icons else mapped_icon),
         tag_groups=tag_groups or mapped_tags,
-        bucket=_bucket(package, maps, rules),
+        bucket=_bucket(package, maps, rules, xml_name=path.name),
         package_folder=folder_name,
         package_version=version,
         commands=tuple(commands),
@@ -169,7 +169,7 @@ def summarize_usertech_xml(
     )
     if mapped_package:
         package = mapped_package
-    bucket = _bucket(package, maps, rules)
+    bucket = _bucket(package, maps, rules, xml_name=path.name)
     loader = TechPackageLoader()
     if not loader.is_tech_package(path):
         return TechSummary(
@@ -280,10 +280,15 @@ def collect_nonprocess_summaries(
     return tuple(summarize_usertech_xml(path, maps, rules) for path in paths)
 
 
-def _bucket(package: str, maps: UserTechMaps | None, rules: SortRules) -> str:
+def _bucket(
+    package: str,
+    maps: UserTechMaps | None,
+    rules: SortRules,
+    xml_name: str | None = None,
+) -> str:
     if maps is None or not package:
         return ""
-    return classify_usertech_bucket(package, maps, rules)
+    return classify_usertech_bucket(package, maps, rules, xml_name=xml_name)
 
 
 def _mapping_meta(

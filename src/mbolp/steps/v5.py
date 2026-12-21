@@ -125,7 +125,12 @@ def plan_nonprocess_actions(
     for path in iter_nonprocess_xmls(
         source, maps, include_unmapped=include_unmapped, rules=rules
     ):
-        if classify_usertech_bucket(path.parent.name, maps, rules) == "NoDelivery":
+        if (
+            classify_usertech_bucket(
+                path.parent.name, maps, rules, xml_name=path.name
+            )
+            == "NoDelivery"
+        ):
             continue
         xml_files.append(path)
         planned = plan_usertech_xml(path)
@@ -164,8 +169,9 @@ def create_nonprocess_actions(
     """Optional: create one V5 RobotTask per non-process UserTech XML.
 
     Each teachable inline form (``InlineForm`` or ``MotionInlineForm``)
-    becomes one operation plus generic action. Packages classified as
-    ``NoDelivery`` and XML files without teachable forms are skipped.
+    becomes one operation plus generic action. Packages or XML files
+    whose names contain a ``NoDelivery`` token, and XML files without
+    teachable forms, are skipped.
     An empty plan does not attach to DELMIA.
     """
     result = plan_nonprocess_actions(

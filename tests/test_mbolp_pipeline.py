@@ -742,6 +742,32 @@ class TestNonProcessAndDocs:
         assert plan.xml_files == ()
         assert plan.tasks == ()
 
+    def test_nonprocess_skips_no_delivery_timestamped_package(
+        self, tmp_path: Path
+    ) -> None:
+        config = Path("config/MasterConfig.json")
+        folder = (
+            tmp_path
+            / "KSS9-MercedesPackages"
+            / "MB_BaseProject_20261208_125945_90.0.17.200"
+        )
+        folder.mkdir(parents=True)
+        (folder / "MB_BASEPROJECT_MAINOV.xml").write_text(
+            USERTECH_XML, encoding="utf-8"
+        )
+        plan = plan_nonprocess_actions(tmp_path, config=config)
+        assert plan.xml_files == ()
+        assert plan.tasks == ()
+
+    def test_nonprocess_skips_no_delivery_xml_name(self, tmp_path: Path) -> None:
+        config = Path("config/MasterConfig.json")
+        folder = tmp_path / "KSS9-MercedesPackages" / "MB_ToolChange_9.0.0.23"
+        folder.mkdir(parents=True)
+        (folder / "StateControl.xml").write_text(USERTECH_XML, encoding="utf-8")
+        plan = plan_nonprocess_actions(tmp_path, config=config)
+        assert plan.xml_files == ()
+        assert plan.tasks == ()
+
     def test_create_nonprocess_writes_planned_tasks(
         self, tmp_path: Path, monkeypatch: Any
     ) -> None:

@@ -106,13 +106,14 @@ def sort_usertechs(
     include_without_inline = options.include_user_xml_without_inline_commands
     _reset_sorted_buckets(target)
     for folder in iter_package_folders(source):
-        bucket = classify_usertech_bucket(folder.name, loaded_maps, loaded_rules)
-        dest_dir = target / bucket
         for xml in sorted(folder.glob("*.xml")):
             if not include_without_inline and not usertech_has_inline_commands(xml):
                 logger.debug("Skipping %s (no inline commands).", xml)
                 continue
-            copy_flat_xml(xml, dest_dir / xml.name)
+            bucket = classify_usertech_bucket(
+                folder.name, loaded_maps, loaded_rules, xml_name=xml.name
+            )
+            copy_flat_xml(xml, target / bucket / xml.name)
     counts = {
         bucket: len(list((target / bucket).glob("*.xml"))) for bucket in SORTED_BUCKETS
     }

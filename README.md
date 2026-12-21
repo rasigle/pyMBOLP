@@ -206,7 +206,7 @@ the same value. Every RobotMotion is assigned tool and base number 1
 `m/s` motion profile.
 
 For each non-process UserTech XML (no ProcessCode in MasterConfig, and not
-`NoDelivery`):
+a `NoDelivery` package or XML name):
 
 - one RobotTask named after the XML file stem (PROC is that stem)
 - one operation and generic action per teachable inline form

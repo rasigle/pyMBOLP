@@ -663,7 +663,31 @@ class TestClassifyUserTech:
             == "NoDelivery"
         )
         assert (
+            classify_usertech_bucket(
+                "MB_BaseProject_20261208_125945_90.0.17.200", maps, rules
+            )
+            == "NoDelivery"
+        )
+        assert (
             classify_usertech_bucket("iiQKA.StateControl_3.0.0.814", maps, rules)
+            == "NoDelivery"
+        )
+        assert (
+            classify_usertech_bucket(
+                "iiQKA.StateControl_3.1.0.39",
+                maps,
+                rules,
+                xml_name="StatementDescription.xml",
+            )
+            == "NoDelivery"
+        )
+        assert (
+            classify_usertech_bucket(
+                "MB_ToolChange_9.0.0.23",
+                maps,
+                rules,
+                xml_name="StateControl.xml",
+            )
             == "NoDelivery"
         )
 

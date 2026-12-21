@@ -107,6 +107,42 @@ class TestExtractUsertech:
             "NoDelivery": 2,
         }
 
+    def test_sorts_no_delivery_by_package_or_xml_substring(
+        self, tmp_path: Path
+    ) -> None:
+        source = tmp_path / "UserTechs" / "KSS9-MercedesPackages"
+        dated = source / "MB_BaseProject_20261208_125945_90.0.17.200"
+        dated.mkdir(parents=True)
+        (dated / "MB_BASEPROJECT_VEL.xml").write_text("<a/>", encoding="utf-8")
+        (dated / "StatementDescription.xml").write_text("<a/>", encoding="utf-8")
+        tool = source / "MB_ToolChange_9.0.0.23"
+        tool.mkdir(parents=True)
+        (tool / "MB_ToolChange.xml").write_text("<a/>", encoding="utf-8")
+        (tool / "StateControl.xml").write_text("<a/>", encoding="utf-8")
+        config = tmp_path / "MasterConfig.json"
+        config.write_text(
+            json.dumps(
+                {
+                    "KopExtractionSettings": {
+                        "IncludeUserXmlWithoutInlineCommands": True,
+                    },
+                    "UserTechs": {"MB_ToolChange": {}},
+                    "KukaUserTechSorting": {
+                        "NoDelivery": ["MB_BaseProject", "StateControl"],
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        dest = tmp_path / "SortedUserTechs"
+        counts = sort_usertechs(source, dest, config=config)
+        assert (dest / "NoDelivery" / "MB_BASEPROJECT_VEL.xml").is_file()
+        assert (dest / "NoDelivery" / "StatementDescription.xml").is_file()
+        assert (dest / "NoDelivery" / "StateControl.xml").is_file()
+        assert (dest / "NoProcCode" / "MB_ToolChange.xml").is_file()
+        assert counts["NoDelivery"] == 3
+        assert counts["NoProcCode"] == 1
+
     def test_skips_usertech_xml_without_inline_commands(self, tmp_path: Path) -> None:
         kops = tmp_path / "kops"
         _write_kop(
