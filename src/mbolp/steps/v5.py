@@ -1,4 +1,4 @@
-"""Steps 3 and 4: write V5 actions from ERTC process XML or non-process UserTech."""
+"""Optional V5 steps: create process/non-process actions and download process tasks."""
 
 from __future__ import annotations
 
@@ -6,18 +6,25 @@ import logging
 from dataclasses import dataclass
 from pathlib import Path
 
+from pymercedes.mb_olp import UserTechMaps
+
 from mbolp.actions import (
     ApplyResult,
+    DownloadResult,
     ExistingTaskAction,
     PlannedTask,
     actions_for_planned_tasks,
     actions_for_technology_xmls,
+    download_planned_tasks,
+    load_technology_files,
     plan_usertech_xml,
 )
+from mbolp.actions.plan import DEFAULT_PROCESS_TASK_NAME
 from mbolp.config import (
     classify_usertech_bucket,
     iter_nonprocess_xmls,
     load_master_config,
+    load_settings,
     load_sort_rules,
 )
 from mbolp.paths import Layout, default_layout
@@ -53,12 +60,51 @@ def create_process_actions(
     """Optional: create V5 tasks from ERTC ``Technology#*.xml`` files."""
     workspace = layout or default_layout()
     source = Path(folder) if folder is not None else workspace.ertc
+    maps, task_name = _process_plan_options(workspace)
     logger.info("Creating V5 process actions from %s.", source)
     return actions_for_technology_xmls(
         source,
         recursive=recursive,
         existing_task=existing_task,
+        maps=maps,
+        task_name=task_name,
     )
+
+
+def download_process_actions(
+    folder: Path | str | None = None,
+    *,
+    output: Path | str | None = None,
+    recursive: bool = True,
+    layout: Layout | None = None,
+) -> DownloadResult:
+    """Optional: download each created process RobotTask into its own folder."""
+    workspace = layout or default_layout()
+    source = Path(folder) if folder is not None else workspace.ertc
+    dest = Path(output) if output is not None else workspace.v5_process_actions
+    maps, task_name = _process_plan_options(workspace)
+    logger.info("Downloading V5 process tasks from %s into %s.", source, dest)
+    tasks = load_technology_files(
+        source, recursive=recursive, maps=maps, task_name=task_name
+    )
+    if not tasks:
+        raise RuntimeError(f"No ERTC technology files found in {source}.")
+    result = download_planned_tasks(tasks, dest)
+    logger.info(
+        "Downloaded %s process task(s) into %s.",
+        len(result.files),
+        dest,
+    )
+    return result
+
+
+def _process_plan_options(layout: Layout) -> tuple[UserTechMaps | None, str]:
+    maps: UserTechMaps | None = None
+    task_name = DEFAULT_PROCESS_TASK_NAME
+    if layout.config.is_file():
+        maps = load_master_config(layout.config)
+        task_name = load_settings(layout.config).v5_actions.task_name
+    return maps, task_name
 
 
 def plan_nonprocess_actions(

@@ -16,6 +16,7 @@ from mbolp.steps.source import assemble_source_folder
 from mbolp.steps.v5 import (
     create_nonprocess_actions,
     create_process_actions,
+    download_process_actions,
     plan_nonprocess_actions,
 )
 
@@ -127,6 +128,10 @@ class TestPipeline:
             lambda *_args, **_kwargs: _record("v5-nonprocess"),
         )
         monkeypatch.setattr(
+            "mbolp.pipeline.download_process_actions",
+            lambda *_args, **_kwargs: _record("v5-download-process"),
+        )
+        monkeypatch.setattr(
             "mbolp.pipeline.assemble_source_folder",
             lambda *_args, **_kwargs: _record("source"),
         )
@@ -143,6 +148,7 @@ class TestPipeline:
             "source",
             "v5-process",
             "v5-nonprocess",
+            "v5-download-process",
             "docs",
         ]
         assert result.ok
@@ -198,6 +204,10 @@ class TestPipeline:
             lambda *_args, **_kwargs: _record("v5-nonprocess"),
         )
         monkeypatch.setattr(
+            "mbolp.pipeline.download_process_actions",
+            lambda *_args, **_kwargs: _record("v5-download-process"),
+        )
+        monkeypatch.setattr(
             "mbolp.pipeline.document_xmls",
             lambda *_args, **_kwargs: _record("docs"),
         )
@@ -215,6 +225,7 @@ class TestPipeline:
             "convert",
             "v5-process",
             "v5-nonprocess",
+            "v5-download-process",
             "docs",
         ]
         assert order == result.steps
@@ -305,6 +316,16 @@ class TestPipeline:
         assert result.ok
         assert captured["existing_task"] == "delete-task"
 
+    def test_run_steps_download_process(self, tmp_path: Path, monkeypatch: Any) -> None:
+        captured: dict[str, Any] = {}
+        monkeypatch.setattr(
+            "mbolp.pipeline.download_process_actions",
+            lambda **kwargs: captured.update(kwargs) or SimpleNamespace(),
+        )
+        result = run_steps(("v5-download-process",), layout=Layout.from_root(tmp_path))
+        assert result.ok
+        assert captured["layout"].root == tmp_path
+
     def test_run_steps_write_powerpoint_from_json(
         self, tmp_path: Path, monkeypatch: Any
     ) -> None:
@@ -389,6 +410,7 @@ class TestPipeline:
             "docs",
             "v5-process",
             "v5-nonprocess",
+            "v5-download-process",
         )
 
 
@@ -564,6 +586,38 @@ class TestCli:
         )
         assert captured["existing_task"] == "delete-task"
         assert captured["usertechs"] == tmp_path
+
+    def test_download_command_forwards_paths(
+        self, tmp_path: Path, monkeypatch: Any
+    ) -> None:
+        captured: dict[str, Any] = {}
+
+        def fake_download(*args: Any, **kwargs: Any) -> SimpleNamespace:
+            if args:
+                captured["folder"] = args[0]
+            captured.update(kwargs)
+            return SimpleNamespace(
+                files=(tmp_path / "Spotweld_SWP" / "Spotweld_SWP.xml",),
+                output=kwargs.get("output") or tmp_path,
+                errors=[],
+            )
+
+        monkeypatch.setattr("mbolp.__main__.download_process_actions", fake_download)
+        out = tmp_path / "07_V5ProcessActions"
+        assert (
+            main(
+                [
+                    "v5-download-process",
+                    "--folder",
+                    str(tmp_path),
+                    "--output",
+                    str(out),
+                ]
+            )
+            == 0
+        )
+        assert captured["folder"] == tmp_path
+        assert captured["output"] == out
 
     def test_build_without_v5(self, tmp_path: Path, monkeypatch: Any) -> None:
         captured: dict[str, Any] = {}
@@ -747,6 +801,28 @@ class TestNonProcessAndDocs:
         create_process_actions(tmp_path, existing_task="delete-task")
         assert captured["folder"] == tmp_path
         assert captured["existing_task"] == "delete-task"
+        assert captured["task_name"] == "{TagGroupName}_{TechnologyCode}"
+        assert captured["maps"] is not None
+
+    def test_download_process_actions_forwards(
+        self, tmp_path: Path, monkeypatch: Any
+    ) -> None:
+        captured: dict[str, Any] = {}
+        xml = tmp_path / "Technology#K410.xml"
+        xml.write_text(GLUE_XML, encoding="utf-8")
+        monkeypatch.setattr(
+            "mbolp.steps.v5.download_planned_tasks",
+            lambda tasks, output, **kwargs: captured.update(
+                {"tasks": tasks, "output": output, **kwargs}
+            )
+            or SimpleNamespace(
+                output=output, tasks=tuple(t.name for t in tasks), files=(), errors=[]
+            ),
+        )
+        result = download_process_actions(tmp_path, output=tmp_path / "out")
+        assert captured["output"] == tmp_path / "out"
+        assert [task.proc for task in captured["tasks"]] == ["K410"]
+        assert result.output == tmp_path / "out"
 
     def test_document_writes_markdown(self, tmp_path: Path) -> None:
         ertc = tmp_path / "ActionsOut"

@@ -10,6 +10,7 @@ from mbolp.actions.catalog import (
     actions_for_planned_tasks,
     actions_for_technology_xmls,
     create_actions,
+    download_planned_tasks,
     load_technology_files,
 )
 from mbolp.actions.plan import PlannedAction, PlannedOperation, PlannedTask
@@ -216,3 +217,74 @@ class TestWriteAndRun:
         assert captured["tasks"] is plan
         assert captured["existing_task"] == "delete-task"
         assert result.tasks == 1
+
+
+class FakeDownloadRobot:
+    def __init__(self, names: tuple[str, ...]) -> None:
+        self.name = "R1"
+        self._names = set(names)
+        self.downloaded: list[tuple[str, Path]] = []
+
+    def try_get_task(self, name: str) -> SimpleNamespace | None:
+        if name not in self._names:
+            return None
+        return SimpleNamespace(name=name)
+
+    def download_task_as_xml(self, task: Any, path: Path, **_kwargs: Any) -> None:
+        xml = Path(path)
+        xml.parent.mkdir(parents=True, exist_ok=True)
+        xml.write_text(f"<task>{task.name}</task>", encoding="utf-8")
+        self.downloaded.append((task.name, xml))
+
+
+class TestDownloadPlannedTasks:
+    def test_writes_one_folder_per_task(self, tmp_path: Path, monkeypatch: Any) -> None:
+        robot = FakeDownloadRobot(("Spotweld_SWP", "Gluing1K_KLB"))
+        monkeypatch.setattr("mbolp.actions.catalog.try_attach", lambda: object())
+        monkeypatch.setattr(
+            "mbolp.actions.catalog.select_robot", lambda _session: robot
+        )
+        tasks = (
+            PlannedTask(
+                name="Spotweld_SWP",
+                proc="212",
+                display_name="Spotweld",
+                source_path=None,
+                operations=(),
+            ),
+            PlannedTask(
+                name="Gluing1K_KLB",
+                proc="K410",
+                display_name="Gluing1K",
+                source_path=None,
+                operations=(),
+            ),
+        )
+        result = download_planned_tasks(tasks, tmp_path / "out")
+        assert result.ok
+        assert result.tasks == ("Spotweld_SWP", "Gluing1K_KLB")
+        first = tmp_path / "out" / "Spotweld_SWP" / "Spotweld_SWP.xml"
+        second = tmp_path / "out" / "Gluing1K_KLB" / "Gluing1K_KLB.xml"
+        assert result.files == (first, second)
+        assert first.read_text(encoding="utf-8") == "<task>Spotweld_SWP</task>"
+        assert second.is_file()
+
+    def test_missing_task_is_error(self, tmp_path: Path, monkeypatch: Any) -> None:
+        robot = FakeDownloadRobot(())
+        monkeypatch.setattr("mbolp.actions.catalog.try_attach", lambda: object())
+        monkeypatch.setattr(
+            "mbolp.actions.catalog.select_robot", lambda _session: robot
+        )
+        tasks = (
+            PlannedTask(
+                name="Spotweld_SWP",
+                proc="212",
+                display_name="Spotweld",
+                source_path=None,
+                operations=(),
+            ),
+        )
+        result = download_planned_tasks(tasks, tmp_path / "out")
+        assert result.ok is False
+        assert "Spotweld_SWP" in result.errors[0]
+        assert result.files == ()

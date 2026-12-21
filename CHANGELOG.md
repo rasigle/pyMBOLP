@@ -4,6 +4,17 @@ All notable changes to pyertcactions are recorded here.
 
 ## Unreleased
 
+### Added
+
+- Process RobotTasks in V5 are named from `Settings.V5Actions.TaskName`
+  (default `{TagGroupName}_{TechnologyCode}` from the `Processes` mapping).
+  Placeholders: `{TagGroupName}` / `{TagGroup}`, `{TechnologyCode}` / `{TK}`,
+  `{ProcessCode}` / `{Proc}`.
+- Optional step `v5-download-process` downloads each created process
+  RobotTask as OLP XML into its own folder under
+  `DefaultFolders.V5ProcessActions` (`work/07_V5ProcessActions`). Examples:
+  `07_download_v5_process_actions.py`. Build switch `V5DownloadProcess`.
+
 ### Moved
 
 - UserTech package-folder helpers, teachable-inline-form checks, and

@@ -10,6 +10,7 @@ from pymercedes.mb_olp.ertc_proc_xml import (
 
 from mbolp.actions.plan import (
     ACTION_VERSION,
+    format_process_task_name,
     is_lin_action_name,
     plan_config,
     plan_from_repository,
@@ -17,6 +18,7 @@ from mbolp.actions.plan import (
     summarize,
     tech_xmls_from_directory,
 )
+from mbolp.config import load_master_config
 
 SPOT_XML = """\
 <?xml version="1.0" encoding="utf-8"?>
@@ -82,7 +84,7 @@ class TestPlanConfig:
         config = ErtcTechnologyConfig.read_from_file(path)
         task = plan_config(config)
 
-        assert task.name == "T_212"
+        assert task.name == "Spot_SWP"
         assert task.proc == "212"
         assert task.display_name == "Spot"
         assert len(task.operations) == 2
@@ -108,7 +110,7 @@ class TestPlanConfig:
         path = _write_tech(tmp_path, "K410", GLUE_XML)
         task = plan_config(ErtcTechnologyConfig.read_from_file(path))
 
-        assert task.name == "K410"
+        assert task.name == "MB_Gluing_1K_KLB"
         assert [op.name for op in task.operations] == [
             "MB_GluingStatements.GlueInit",
             "MB_GluingStatements.GlueOn",
@@ -171,7 +173,7 @@ class TestPlanFromRepository:
         repo = ErtcTechnologyRepository.from_directory(tmp_path)
         tasks = plan_from_repository(repo)
         assert [task.proc for task in tasks] == ["212", "K410"]
-        assert [task.name for task in tasks] == ["T_212", "K410"]
+        assert [task.name for task in tasks] == ["Spot_SWP", "MB_Gluing_1K_KLB"]
 
     def test_plan_from_directory_matches_repository(self, tmp_path: Path) -> None:
         _write_tech(tmp_path, "K410", GLUE_XML)
@@ -254,6 +256,47 @@ class TestPlanUserTechXml:
         path = tmp_path / "other.xml"
         path.write_text("<a/>", encoding="utf-8")
         assert plan_usertech_xml(path) is None
+
+
+class TestProcessTaskName:
+    def test_default_pattern_from_xml(self, tmp_path: Path) -> None:
+        path = _write_tech(tmp_path, "212", SPOT_XML)
+        task = plan_config(ErtcTechnologyConfig.read_from_file(path))
+        assert task.name == "Spot_SWP"
+
+    def test_pattern_from_processes_mapping(self, tmp_path: Path) -> None:
+        path = _write_tech(tmp_path, "212", SPOT_XML)
+        maps = load_master_config(Path("config/MasterConfig.json"))
+        task = plan_config(ErtcTechnologyConfig.read_from_file(path), maps=maps)
+        assert task.name == "Spotweld_SWP"
+
+    def test_custom_pattern_uses_process_code(self, tmp_path: Path) -> None:
+        path = _write_tech(tmp_path, "212", SPOT_XML)
+        task = plan_config(
+            ErtcTechnologyConfig.read_from_file(path),
+            task_name="{ProcessCode}",
+        )
+        assert task.name == "T_212"
+
+    def test_format_process_task_name_tokens(self) -> None:
+        assert (
+            format_process_task_name(
+                "{TagGroupName}_{TechnologyCode}",
+                process_code="212",
+                tag_group_name="Spotweld",
+                technology_code="SWP",
+            )
+            == "Spotweld_SWP"
+        )
+        assert (
+            format_process_task_name(
+                "{TagGroup}_{TK}",
+                process_code="L524-A",
+                tag_group_name="RobScan Aluminium",
+                technology_code="LAS",
+            )
+            == "RobScan_Aluminium_LAS"
+        )
 
 
 class TestIsLinActionName:

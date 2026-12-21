@@ -26,8 +26,9 @@ V5 steps are optional and are not in the default pipeline. They need an open DEL
 
 | Optional | What it does | Call it alone |
 | --- | --- | --- |
-| `v5-process` | V5 tasks from process Technology XML | `examples/local/05_create_v5_process_actions.py`, `examples/json/05_create_v5_process_actions.py`, or `python -m mbolp v5-process` |
+| `v5-process` | V5 tasks from process Technology XML. Task names follow `Settings.V5Actions.TaskName` (default `{TagGroupName}_{TechnologyCode}` from `Processes`) | `examples/local/05_create_v5_process_actions.py`, `examples/json/05_create_v5_process_actions.py`, or `python -m mbolp v5-process` |
 | `v5-nonprocess` | One V5 RobotTask per non-process UserTech XML; one action per inline form | `examples/local/06_create_v5_nonprocess_actions.py`, `examples/json/06_create_v5_nonprocess_actions.py`, or `python -m mbolp v5-nonprocess` |
+| `v5-download-process` | Download each created process RobotTask as OLP XML into its own folder under `DefaultFolders.V5ProcessActions` | `examples/local/07_download_v5_process_actions.py`, `examples/json/07_download_v5_process_actions.py`, or `python -m mbolp v5-download-process` |
 
 `examples/local/` uses `folders.py` for a local DailyBundle and PowerPoint
 template. `examples/json/` is the same scripts with
@@ -77,7 +78,7 @@ A MasterConfig JSON is enough to run the pipeline once
 pass `--kops`). Relative folder paths in that JSON join the current working
 directory. `--root` overrides that base. `Settings.Build` holds boolean step
 switches (`Extract`, `Convert`, `Source`, `Docs`, `V5Process`,
-`V5Nonprocess`). V5 switches default
+`V5Nonprocess`, `V5DownloadProcess`). V5 switches default
 off because they need an open DELMIA CATProcess. `--v5` / `--no-v5` override
 the V5 switches. Other CLI flags override JSON when you pass them.
 
@@ -102,7 +103,8 @@ the V5 switches. Other CLI flags override JSON when you pass them.
     "SortedUserTechs": "work/02_SortedUserTechs",
     "TechnologyXML": "work/03_TechnologyXML",
     "SortedTechnologyXML": "work/04_SortedTechnologyXML",
-    "Docs": "work/05_docs"
+    "Docs": "work/05_docs",
+    "V5ProcessActions": "work/07_V5ProcessActions"
   },
   "Build": {
     "Extract": true,
@@ -110,10 +112,12 @@ the V5 switches. Other CLI flags override JSON when you pass them.
     "Source": true,
     "Docs": true,
     "V5Process": false,
-    "V5Nonprocess": false
+    "V5Nonprocess": false,
+    "V5DownloadProcess": false
   },
   "V5Actions": {
-    "ExistingTask": "keep"
+    "ExistingTask": "keep",
+    "TaskName": "{TagGroupName}_{TechnologyCode}"
   },
   "Documentation": {
     "WritePowerPoint": true,

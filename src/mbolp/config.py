@@ -37,6 +37,7 @@ _BUILD_STEP_ORDER = (
     "source",
     "v5-process",
     "v5-nonprocess",
+    "v5-download-process",
     "docs",
 )
 _BUILD_STEP_KEYS = {
@@ -52,7 +53,14 @@ _BUILD_STEP_KEYS = {
         "v5-nonprocess",
         "v5_nonprocess",
     ),
+    "v5-download-process": (
+        "V5DownloadProcess",
+        "V5-Download-Process",
+        "v5-download-process",
+        "v5_download_process",
+    ),
 }
+DEFAULT_PROCESS_TASK_NAME = "{TagGroupName}_{TechnologyCode}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,6 +101,7 @@ class BuildSettings:
     docs: bool = True
     v5_process: bool = False
     v5_nonprocess: bool = False
+    v5_download_process: bool = False
 
     @property
     def steps(self) -> tuple[str, ...]:
@@ -103,6 +112,7 @@ class BuildSettings:
             "source": self.source,
             "v5-process": self.v5_process,
             "v5-nonprocess": self.v5_nonprocess,
+            "v5-download-process": self.v5_download_process,
             "docs": self.docs,
         }
         return tuple(name for name in _BUILD_STEP_ORDER if flags[name])
@@ -117,6 +127,7 @@ class V5ActionSettings:
 
     include_v5: bool = False
     existing_task: str = "keep"
+    task_name: str = DEFAULT_PROCESS_TASK_NAME
 
 
 @dataclass(frozen=True, slots=True)
@@ -254,6 +265,14 @@ def load_settings(path: Path | str | None = None) -> Settings:
         v5_actions=V5ActionSettings(
             include_v5=_as_bool(include_v5, defaults.v5_actions.include_v5),
             existing_task=existing or defaults.v5_actions.existing_task,
+            task_name=_string_value(
+                (
+                    _first_mapping_value(v5, "TaskName", "task_name", "ProcessTaskName")
+                    if v5
+                    else None
+                ),
+                defaults.v5_actions.task_name,
+            ),
         ),
         documentation=DocumentationSettings(
             write_powerpoint=_as_bool(
@@ -295,6 +314,12 @@ def _parse_build_settings(
         v5_nonprocess=_step_flag(
             build, "v5-nonprocess", defaults.v5_nonprocess, include_v5=include_v5
         ),
+        v5_download_process=_step_flag(
+            build,
+            "v5-download-process",
+            defaults.v5_download_process,
+            include_v5=include_v5,
+        ),
     )
 
 
@@ -333,6 +358,7 @@ def ensure_layout_dirs(layout: Layout, *names: str) -> None:
         "docs",
         "source",
         "xml_delivery",
+        "v5_process_actions",
     )
     for name in fields:
         path = getattr(layout, name)

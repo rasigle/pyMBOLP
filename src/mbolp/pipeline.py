@@ -19,7 +19,11 @@ from mbolp.report.document import document_xmls
 from mbolp.steps.convert import convert_usertech_to_ertc
 from mbolp.steps.extract import extract_usertech
 from mbolp.steps.source import assemble_source_folder
-from mbolp.steps.v5 import create_nonprocess_actions, create_process_actions
+from mbolp.steps.v5 import (
+    create_nonprocess_actions,
+    create_process_actions,
+    download_process_actions,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +34,7 @@ STEPS = (
     "docs",
     "v5-process",
     "v5-nonprocess",
+    "v5-download-process",
 )
 
 
@@ -179,6 +184,8 @@ def _run_one(
         return create_process_actions(layout=layout, existing_task=existing_task)
     if name == "v5-nonprocess":
         return create_nonprocess_actions(layout=layout, existing_task=existing_task)
+    if name == "v5-download-process":
+        return download_process_actions(layout=layout)
     if name == "docs":
         return document_xmls(
             layout=layout,

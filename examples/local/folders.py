@@ -40,6 +40,9 @@ SOURCE = LAYOUT.source
 # 04 docs.
 DOCS = LAYOUT.docs
 
+# 07 download: one folder per V5 process RobotTask.
+V5_PROCESS_ACTIONS = LAYOUT.v5_process_actions
+
 # PowerPoint template for step 4. None uses config/MBOLP.potx if present.
 # TEMPLATE = LAYOUT.pptx_template
 TEMPLATE = Path(

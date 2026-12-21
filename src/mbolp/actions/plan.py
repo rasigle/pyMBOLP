@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from pykuka.usertech import TechPackageError, TechPackageLoader
@@ -15,19 +15,30 @@ from pykuka.usertech.model import (
     ScopeInlineForm,
     TechPackage,
 )
+from pymercedes.mb_olp import UserTechMaps
 from pymercedes.mb_olp.ertc_proc_xml import (
     ActionCommand,
     ErtcTechnologyConfig,
     ErtcTechnologyRepository,
 )
 
-from mbolp.actions.names import exact_name, unique_name, v5_name
+from mbolp.actions.names import exact_name, unique_name, unique_v5_name, v5_name
 
 ACTION_VERSION = "1.0"
 DEFAULT_MOVE_ACTION_TYPE = "DoubleMoveMechanism"
 DEFAULT_DELAY_ACTION_TYPE = "Delay"
 DEFAULT_MOVE_OLP_INFO = "OLPMoveAction"
 DEFAULT_OLP_INFO = "OLPAction"
+DEFAULT_PROCESS_TASK_NAME = "{TagGroupName}_{TechnologyCode}"
+_PLACEHOLDER = re.compile(r"\{([^{}]+)\}")
+_TASK_NAME_FIELDS = {
+    "taggroupname": "tag_group_name",
+    "taggroup": "tag_group_name",
+    "technologycode": "technology_code",
+    "tk": "technology_code",
+    "processcode": "process_code",
+    "proc": "process_code",
+}
 
 # LIN as its own token (Key_LIN_SPOT, LIN_MB_CL_Process) or a suffix (WeldLIN).
 _LIN_TOKEN = re.compile(r"(?:^|[^A-Za-z0-9])LIN(?:[^A-Za-z0-9]|$)", re.IGNORECASE)
@@ -69,20 +80,42 @@ class PlannedTask:
 
 
 def tech_xmls_from_directory(
-    folder: Path | str, *, recursive: bool = True
+    folder: Path | str,
+    *,
+    recursive: bool = True,
+    maps: UserTechMaps | None = None,
+    task_name: str | None = None,
 ) -> tuple[PlannedTask, ...]:
     """Load every ``Technology#*.xml`` in ``folder`` and return the V5 creation plan."""
     repo = ErtcTechnologyRepository.from_directory(folder, recursive=recursive)
-    return plan_from_repository(repo)
+    return plan_from_repository(repo, maps=maps, task_name=task_name)
 
 
-def plan_from_repository(repo: ErtcTechnologyRepository) -> tuple[PlannedTask, ...]:
+def plan_from_repository(
+    repo: ErtcTechnologyRepository,
+    *,
+    maps: UserTechMaps | None = None,
+    task_name: str | None = None,
+) -> tuple[PlannedTask, ...]:
     """One planned task per technology document, ordered by PROC."""
     configs = sorted(repo, key=lambda cfg: (cfg.proc or "").casefold())
-    return tuple(plan_config(cfg) for cfg in configs)
+    used: set[str] = set()
+    tasks: list[PlannedTask] = []
+    for cfg in configs:
+        planned = plan_config(cfg, maps=maps, task_name=task_name)
+        unique = unique_v5_name((planned.name,), used, fallback=planned.name)
+        if unique != planned.name:
+            planned = replace(planned, name=unique)
+        tasks.append(planned)
+    return tuple(tasks)
 
 
-def plan_config(config: ErtcTechnologyConfig) -> PlannedTask:
+def plan_config(
+    config: ErtcTechnologyConfig,
+    *,
+    maps: UserTechMaps | None = None,
+    task_name: str | None = None,
+) -> PlannedTask:
     """Map one ERTC technology document to a RobotTask of operations."""
     proc = (config.proc or "").strip() or "Unknown"
     used_names: set[str] = set()
@@ -91,13 +124,75 @@ def plan_config(config: ErtcTechnologyConfig) -> PlannedTask:
         action_proc = (action.proc or proc).strip() or proc
         for command in action.commands:
             operations.append(plan_command(command, action_proc, used_names))
+    tag_group, technology_code = process_task_fields(proc, config=config, maps=maps)
     return PlannedTask(
-        name=v5_name(proc, fallback="T"),
+        name=format_process_task_name(
+            task_name,
+            process_code=proc,
+            tag_group_name=tag_group,
+            technology_code=technology_code,
+        ),
         proc=proc,
         display_name=config.display_name,
         source_path=config.source_path,
         operations=tuple(operations),
     )
+
+
+def process_task_fields(
+    proc: str,
+    *,
+    config: ErtcTechnologyConfig | None = None,
+    maps: UserTechMaps | None = None,
+) -> tuple[str | None, str | None]:
+    """Tag-group name and technology code from Processes mapping, then the XML."""
+    tag_group: str | None = None
+    technology_code: str | None = None
+    if maps is not None:
+        for row in maps.rows:
+            if proc in row.procs:
+                tag_group = row.tag_group_name
+                technology_code = row.tk
+                break
+    if not tag_group and config is not None:
+        tag_group = config.display_name
+    if not technology_code and config is not None:
+        technology_code = config.tk
+    return tag_group, technology_code
+
+
+def format_process_task_name(
+    pattern: str | None,
+    *,
+    process_code: str,
+    tag_group_name: str | None = None,
+    technology_code: str | None = None,
+) -> str:
+    """Build a V5-safe RobotTask name from ``Settings.V5Actions.TaskName``.
+
+    Default pattern is ``{TagGroupName}_{TechnologyCode}``. Placeholders:
+    ``TagGroupName`` / ``TagGroup``, ``TechnologyCode`` / ``TK``,
+    ``ProcessCode`` / ``Proc``.
+    """
+    template = (pattern or "").strip() or DEFAULT_PROCESS_TASK_NAME
+    values = {
+        "tag_group_name": (tag_group_name or "").strip(),
+        "technology_code": (technology_code or "").strip(),
+        "process_code": (process_code or "").strip(),
+    }
+
+    def _replace(match: re.Match[str]) -> str:
+        key = _TASK_NAME_FIELDS.get(
+            match.group(1).strip().casefold().replace("_", "").replace("-", "")
+        )
+        if key is None:
+            return match.group(0)
+        return values.get(key, "")
+
+    filled = _PLACEHOLDER.sub(_replace, template)
+    if not filled.strip("._-"):
+        return v5_name(process_code, fallback="T")
+    return v5_name(filled, fallback="T")
 
 
 def plan_usertech_xml(path: Path | str) -> PlannedTask | None:

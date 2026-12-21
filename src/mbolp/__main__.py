@@ -14,7 +14,11 @@ from mbolp.report.document import document_xmls
 from mbolp.steps.convert import convert_usertech_to_ertc
 from mbolp.steps.extract import extract_usertech
 from mbolp.steps.source import assemble_source_folder
-from mbolp.steps.v5 import create_nonprocess_actions, create_process_actions
+from mbolp.steps.v5 import (
+    create_nonprocess_actions,
+    create_process_actions,
+    download_process_actions,
+)
 
 
 def _add_root(parser: argparse.ArgumentParser) -> None:
@@ -222,6 +226,31 @@ def main(argv: list[str] | None = None) -> int:
         help="Folder of Technology#*.xml (default: work/03_TechnologyXML).",
     )
 
+    download_parser = sub.add_parser(
+        "v5-download-process",
+        help=(
+            "Optional: download created V5 process tasks as OLP XML, "
+            "one folder per task (not in the default pipeline)."
+        ),
+    )
+    _add_root(download_parser)
+    _add_config(download_parser)
+    download_parser.add_argument(
+        "--folder",
+        type=Path,
+        default=None,
+        help="Folder of Technology#*.xml (default: work/03_TechnologyXML).",
+    )
+    download_parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help=(
+            "Download root (default: work/07_V5ProcessActions). "
+            "Each RobotTask is written into its own subfolder."
+        ),
+    )
+
     nonprocess_parser = sub.add_parser(
         "v5-nonprocess",
         help="Optional: create V5 actions for non-process UserTech XML (not in the default pipeline).",
@@ -261,7 +290,10 @@ def main(argv: list[str] | None = None) -> int:
         "--v5",
         action=argparse.BooleanOptionalAction,
         default=None,
-        help="Include or skip V5 steps (default: Settings.Build.V5Process / V5Nonprocess).",
+        help=(
+            "Include or skip V5 steps (default: Settings.Build.V5Process / "
+            "V5Nonprocess / V5DownloadProcess)."
+        ),
     )
     build_parser.add_argument(
         "--no-pptx",
@@ -363,6 +395,15 @@ def _dispatch(args: argparse.Namespace, layout: Layout) -> int:
         )
         _print_errors(process.errors)
         return 2 if process.errors else 0
+    if command == "v5-download-process":
+        downloaded = download_process_actions(
+            args.folder,
+            output=args.output,
+            layout=layout,
+        )
+        print(f"Downloaded {len(downloaded.files)} task(s) into {downloaded.output}.")
+        _print_errors(downloaded.errors)
+        return 2 if downloaded.errors else 0
     if command == "v5-nonprocess":
         nonprocess = create_nonprocess_actions(
             args.usertechs,

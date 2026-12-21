@@ -32,6 +32,7 @@ DEFAULT_FOLDERS = {
     "docs": "work/05_docs",
     "source": "work/06_Source",
     "xml_delivery": "work/xml",
+    "v5_process_actions": "work/07_V5ProcessActions",
     "pptx_template": f"config/{PPTX_TEMPLATE_NAME}",
 }
 
@@ -43,6 +44,11 @@ _FOLDER_JSON_KEYS = {
     "docs": ("Docs", "docs"),
     "source": ("Source", "source"),
     "xml_delivery": ("XmlDelivery", "xml_delivery"),
+    "v5_process_actions": (
+        "V5ProcessActions",
+        "V5Downloads",
+        "v5_process_actions",
+    ),
     "pptx_template": ("PptxTemplate", "pptx_template"),
 }
 
@@ -86,6 +92,7 @@ class Layout:
     * ``04_SortedTechnologyXML``: flat ``Technology#*.xml``
     * ``05_docs``: markdown and PowerPoint
     * ``06_Source``: assembled MBOLP package (``xml/`` + ``Config-Files/``)
+    * ``07_V5ProcessActions``: one folder per downloaded V5 process task
     """
 
     root: Path
@@ -98,6 +105,7 @@ class Layout:
     docs: Path
     source: Path
     xml_delivery: Path
+    v5_process_actions: Path
     pptx_template: Path
 
     @classmethod

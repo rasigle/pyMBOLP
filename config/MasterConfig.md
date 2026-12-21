@@ -90,6 +90,7 @@ keep the built-in defaults (also relative to that base).
 | `SortedTechnologyXML` | string | `work/04_SortedTechnologyXML` | Flat converted technology files |
 | `Docs` | string | `work/05_docs` | Markdown / PowerPoint output |
 | `XmlDelivery` | string | `work/xml` | XML delivery copy |
+| `V5ProcessActions` | string | `work/07_V5ProcessActions` | One folder per downloaded V5 process task |
 
 `MBOLPTargetPath` is the assembled package. It is not a DefaultFolders key.
 `XmlDelivery` (`work/xml`) is an intermediate work folder. It is not the
@@ -98,7 +99,8 @@ package `xml/` directory.
 ### Settings.Build
 
 Boolean switches. Omitted keys use the default. Enabled steps run in this
-order: extract, convert, source, v5-process, v5-nonprocess, docs.
+order: extract, convert, source, v5-process, v5-nonprocess,
+v5-download-process, docs.
 
 | Key | Type | Default | Role |
 | --- | --- | --- | --- |
@@ -108,12 +110,14 @@ order: extract, convert, source, v5-process, v5-nonprocess, docs.
 | `Docs` | bool | `true` | Write markdown / PowerPoint into `DefaultFolders.Docs` |
 | `V5Process` | bool | `false` | Create V5 process actions from Technology XML |
 | `V5Nonprocess` | bool | `false` | Create V5 non-process actions from UserTech XML |
+| `V5DownloadProcess` | bool | `false` | Download created V5 process tasks as OLP XML, one folder per task |
 
-CLI `--v5` turns both V5 switches on. `--no-v5` turns them off.
+CLI `--v5` turns V5 switches on. `--no-v5` turns them off.
 `python -m mbolp run --steps` still takes a list of step names.
 
 All switches false means the build runs nothing. `V5Actions.IncludeV5`
-turns both V5 switches on only when `V5Process` / `V5Nonprocess` are omitted.
+turns V5 switches on only when `V5Process` / `V5Nonprocess` /
+`V5DownloadProcess` are omitted.
 
 ### Assembled package
 
@@ -141,10 +145,15 @@ and convert trees stay in the numbered work folders.
 
 | Key | Type | Default | Role |
 | --- | --- | --- | --- |
-| `IncludeV5` | bool | `false` | Turn on both V5 Build switches when those keys are omitted |
+| `IncludeV5` | bool | `false` | Turn on V5 Build switches when those keys are omitted |
 | `ExistingTask` | string | `keep` | What to do when a RobotTask already exists |
+| `TaskName` | string | `{TagGroupName}_{TechnologyCode}` | RobotTask name pattern for process tasks |
 
 `ExistingTask` values: `keep`, `clear-operations`, `delete-task`.
+
+`TaskName` placeholders: `{TagGroupName}` / `{TagGroup}` (from `Processes`),
+`{TechnologyCode}` / `{TK}` (from `Processes`), `{ProcessCode}` / `{Proc}`.
+The filled name is made V5-safe (letters, digits, underscore).
 
 ### Settings.Documentation
 

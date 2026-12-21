@@ -7,6 +7,7 @@ from mbolp import (
     assemble_source_folder,
     build,
     convert_usertech_to_ertc,
+    download_process_actions,
     extract_usertech,
     run_steps,
 )
@@ -25,3 +26,6 @@ def test_package_exports() -> None:
     assert "docs" in STEPS
     assert "assemble_source_folder" in mbolp.__all__
     assert callable(assemble_source_folder)
+    assert "download_process_actions" in mbolp.__all__
+    assert callable(download_process_actions)
+    assert "v5-download-process" in STEPS

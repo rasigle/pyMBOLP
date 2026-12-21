@@ -59,6 +59,7 @@ class TestPaths:
         assert layout.sorted_ertc == tmp_path / "work" / "04_SortedTechnologyXML"
         assert layout.docs == tmp_path / "work" / "05_docs"
         assert layout.source == tmp_path / "work" / "06_Source"
+        assert layout.v5_process_actions == tmp_path / "work" / "07_V5ProcessActions"
         assert layout.pptx_template == tmp_path / "config" / "MBOLP.potx"
 
     def test_layout_reads_folder_settings(self, tmp_path: Path) -> None:
@@ -71,6 +72,7 @@ class TestPaths:
                         "UserTechs": "out/usertech",
                         "Docs": "reports",
                         "PptxTemplate": "templates/deck.potx",
+                        "V5ProcessActions": "out/v5-tasks",
                     }
                 }
             ),
@@ -82,6 +84,7 @@ class TestPaths:
         assert layout.docs == tmp_path / "reports"
         assert layout.pptx_template == tmp_path / "templates" / "deck.potx"
         assert layout.ertc == tmp_path / "work" / "03_TechnologyXML"
+        assert layout.v5_process_actions == tmp_path / "out" / "v5-tasks"
 
     def test_layout_reads_input_data(self, tmp_path: Path) -> None:
         config_dir = tmp_path / "config"
@@ -376,9 +379,11 @@ class TestMasterConfig:
         assert settings.build.docs is True
         assert settings.build.v5_process is False
         assert settings.build.v5_nonprocess is False
+        assert settings.build.v5_download_process is False
         assert settings.build.steps == ("extract", "convert", "source", "docs")
         assert settings.v5_actions.include_v5 is False
         assert settings.v5_actions.existing_task == "keep"
+        assert settings.v5_actions.task_name == "{TagGroupName}_{TechnologyCode}"
         assert settings.documentation.write_powerpoint is True
         assert settings.kop_extraction.include_user_xml_without_inline_commands is False
         assert settings.technology_conversion.require_process_code is True
@@ -413,15 +418,26 @@ class TestMasterConfig:
         assert settings.build.docs is False
         assert settings.build.v5_process is True
         assert settings.build.v5_nonprocess is True
+        assert settings.build.v5_download_process is True
         assert settings.build.steps == (
             "extract",
             "convert",
             "v5-process",
             "v5-nonprocess",
+            "v5-download-process",
         )
         assert settings.v5_actions.include_v5 is True
         assert settings.v5_actions.existing_task == "delete-task"
         assert settings.documentation.write_powerpoint is False
+
+    def test_settings_read_task_name(self, tmp_path: Path) -> None:
+        config = tmp_path / "MasterConfig.json"
+        config.write_text(
+            json.dumps({"Settings": {"V5Actions": {"TaskName": "{ProcessCode}"}}}),
+            encoding="utf-8",
+        )
+        settings = load_settings(config)
+        assert settings.v5_actions.task_name == "{ProcessCode}"
 
     def test_settings_read_legacy_build_section(self, tmp_path: Path) -> None:
         config = tmp_path / "MasterConfig.json"
@@ -448,11 +464,13 @@ class TestMasterConfig:
         assert settings.build.docs is False
         assert settings.build.v5_process is True
         assert settings.build.v5_nonprocess is True
+        assert settings.build.v5_download_process is True
         assert settings.build.steps == (
             "extract",
             "convert",
             "v5-process",
             "v5-nonprocess",
+            "v5-download-process",
         )
         assert settings.v5_actions.include_v5 is True
         assert settings.v5_actions.existing_task == "delete-task"
