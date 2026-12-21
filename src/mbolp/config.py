@@ -32,7 +32,13 @@ from pymercedes.mb_olp.sorting import (  # noqa: F401
 )
 from pymercedes.mb_olp.sorting import load_sort_rules as load_usertech_sort_rules
 
-from mbolp.paths import Layout, default_layout, read_config_dict, settings_section
+from mbolp.paths import (
+    Layout,
+    default_layout,
+    read_config_dict,
+    repo_root,
+    settings_section,
+)
 
 DEFAULT_TECHNOLOGY_COMMENT_DATE_FORMAT = "%Y.%m.%d"
 _BUILD_STEP_ORDER = (
@@ -193,9 +199,27 @@ class Settings:
     documentation: DocumentationSettings = field(default_factory=DocumentationSettings)
 
 
+def _config_path(path: Path | str | None = None) -> Path:
+    """Resolve MasterConfig, falling back to the checkout for a relative path."""
+    if path is None:
+        return default_layout().config
+    config_path = Path(path)
+    if config_path.is_file():
+        return config_path
+    if config_path.is_absolute():
+        return config_path
+    cwd_path = Path.cwd() / config_path
+    if cwd_path.is_file():
+        return cwd_path
+    checkout = repo_root() / config_path
+    if checkout.is_file():
+        return checkout
+    return cwd_path
+
+
 def load_master_config(path: Path | str | None = None) -> UserTechMaps:
     """Load mapping rows from ``MasterConfig.json``."""
-    config_path = Path(path) if path is not None else default_layout().config
+    config_path = _config_path(path)
     if not config_path.is_file():
         raise FileNotFoundError(f"MasterConfig not found: {config_path}")
     return load_usertech_maps(config_path)
@@ -204,7 +228,7 @@ def load_master_config(path: Path | str | None = None) -> UserTechMaps:
 def load_settings(path: Path | str | None = None) -> Settings:
     """Load MasterConfig ``Settings``, or the built-in defaults."""
     defaults = Settings()
-    config_path = Path(path) if path is not None else default_layout().config
+    config_path = _config_path(path)
     if not config_path.is_file():
         return defaults
     raw = read_config_dict(config_path)
@@ -460,8 +484,7 @@ usertech_version = package_version_from_folder
 
 def load_sort_rules(path: Path | str | None = None) -> SortRules:
     """Load ``KukaUserTechSorting`` rules from MasterConfig, or the built-in defaults."""
-    config_path = Path(path) if path is not None else default_layout().config
-    return load_usertech_sort_rules(config_path)
+    return load_usertech_sort_rules(_config_path(path))
 
 
 def ensure_layout_dirs(layout: Layout, *names: str) -> None:
