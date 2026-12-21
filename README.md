@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/rasigle/pyMBOLP/actions/workflows/ci.yml/badge.svg)](https://github.com/rasigle/pyErtcActions/actions/workflows/ci.yml)
 
-Build pipeline for Mercedes-Benz Offline Programming (OLP) package MBOLP.
+A build pipeline for the Mercedes-Benz Offline Programming (OLP) package `MBOLP`.
 
 Input data is a set of KUKA `.kop` files. UserTech XML files are extracted,
 converted to ERTC `Technology#*.xml`, assembled into a source folder, and
@@ -71,6 +71,7 @@ The destination is one build driven by MasterConfig:
 uv run python -m mbolp build
 uv run python -m mbolp build --config config/MasterConfig.json
 uv run python -m mbolp build --v5
+uv run python -m mbolp build --clean
 ```
 
 A MasterConfig JSON is enough to run the pipeline once
@@ -78,9 +79,11 @@ A MasterConfig JSON is enough to run the pipeline once
 pass `--kops`). Relative folder paths in that JSON join the current working
 directory. `--root` overrides that base. `Settings.Build` holds boolean step
 switches (`Extract`, `Convert`, `Source`, `Docs`, `V5Process`,
-`V5Nonprocess`, `V5DownloadProcess`). V5 switches default
+`V5Nonprocess`, `V5DownloadProcess`) and `Clean`. V5 switches default
 off because they need an open DELMIA CATProcess. `--v5` / `--no-v5` override
-the V5 switches. Other CLI flags override JSON when you pass them.
+the V5 switches. `--clean` / `--no-clean` override `Clean` and remove work
+folders plus `InputData.MBOLPTargetPath` before the build runs. Other CLI
+flags override JSON when you pass them.
 
 ```json
 "InputData": {
@@ -113,7 +116,8 @@ the V5 switches. Other CLI flags override JSON when you pass them.
     "Docs": true,
     "V5Process": false,
     "V5Nonprocess": false,
-    "V5DownloadProcess": false
+    "V5DownloadProcess": false,
+    "Clean": false
   },
   "V5Actions": {
     "ExistingTask": "keep",
