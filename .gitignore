@@ -73,6 +73,13 @@ work/xml/
 work/Config-Files/
 *.kop
 
+# Generated UserTech / Technology XML (any work root, including examples)
+examples/**/*.xml
+**/01_UserTechs/
+**/02_SortedUserTechs/
+**/03_TechnologyXML/
+**/04_SortedTechnologyXML/
+
 # IDE / OS
 .idea/
 .vscode/
