@@ -14,6 +14,9 @@ All notable changes to the `pyMBOLP` project are recorded here.
   also gets the same joint target. Cartesian targets (ViaPoints, LIN, CIRC)
   use KUKA config S2. Every RobotMotion sets tool and base profile 1.
 
+- Catalog writing keeps a workspace cartesian fallback when the selected
+  robot (or a parent reached from a child) has no readable world pose.
+
 - `InputData.MbolpVersion` (`4.2`) is the global MBOLP version. Omitted work folders are created under `MBOLP_V4.2/` instead of `work/`. `MBOLPTargetPath` and `DefaultFolders` paths may use `{MbolpVersion}` and `{MbolpFolder}`. `{MbolpVersion}` in Technology XML comments uses this value.
 - Optional `Settings.TechnologyConversion.Comment` writes an XML comment as the first child of `<Root>` in each generated `Technology#*.xml`. The template supports placeholders such as `{Date}`, `{DailyBundle}`, `{MbolpVersion}`, `{ToolName}`, `{ToolVersion}`, `{ProcessCode}`. Override values with `CommentValues` or `Comment.Values`. `{Date:%d.%m.%Y}` sets an inline date format (`CommentDateFormat` default `%Y.%m.%d`). Example: `<!-- 2026.12.17 / DailyBundle_2026.12.16 / MB_OLP V4.2 / MB_Tech_Tool_1.0.1 -->`.
 - Name process RobotTasks with `Settings.V5Actions.TaskName` (default `{TagGroupName}_{TechnologyCode}`). Placeholders: `{TagGroupName}`/`{TagGroup}`, `{TechnologyCode}`/`{TK}`, `{ProcessCode}`/`{Proc}`.

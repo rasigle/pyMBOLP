@@ -654,7 +654,10 @@ def _is_origin_pose(pose: Pose) -> bool:
 def _robot_world_pose(robot: Any | None) -> Pose | None:
     if robot is None:
         return None
-    pose = getattr(robot, "world_pose", None)
+    try:
+        pose = getattr(robot, "world_pose", None)
+    except _PLACE_ERRORS:
+        pose = None
     if isinstance(pose, Pose):
         return pose
     getter = getattr(robot, "get_world_pose", None)

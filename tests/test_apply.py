@@ -32,6 +32,7 @@ from mbolp.actions.apply import (
     ApplyResult,
     ExistingTaskAction,
     V5ActionCatalogWriter,
+    _robot_world_pose,
     _set_cartesian_config,
     _via_cartesian_pose,
     base_profile_candidates,
@@ -754,6 +755,22 @@ class TestWriter:
 
     def test_reachable_cartesian_pose_uses_workspace_fallback(self) -> None:
         pose = reachable_cartesian_pose(FakeRobot())
+        assert pose.px == VIA_FALLBACK_X_MM
+        assert pose.pz == VIA_FALLBACK_Z_MM
+
+    def test_robot_world_pose_swallows_missing_position(self) -> None:
+        class BrokenRobot:
+            name = "020RB_100 (KR210_R2700-2)"
+
+            @property
+            def world_pose(self) -> Pose:
+                raise RuntimeError(
+                    "Matrix for '020RB_100 (KR210_R2700-2)' could not be read: "
+                    "'AnyObject' object has no attribute 'position'"
+                )
+
+        assert _robot_world_pose(BrokenRobot()) is None
+        pose = reachable_cartesian_pose(BrokenRobot())
         assert pose.px == VIA_FALLBACK_X_MM
         assert pose.pz == VIA_FALLBACK_Z_MM
 
