@@ -758,6 +758,54 @@ class TestWriter:
         assert pose.px == VIA_FALLBACK_X_MM
         assert pose.pz == VIA_FALLBACK_Z_MM
 
+    def test_reachable_cartesian_pose_stops_at_named_tcp(self) -> None:
+        class Node:
+            def __init__(
+                self,
+                name: str,
+                pose: Pose,
+                children: list[Any] | None = None,
+            ) -> None:
+                self.name = name
+                self._pose = pose
+                self._children = children or []
+                self.world_calls = 0
+
+            def get_children(self) -> list[Any]:
+                return self._children
+
+            def get_world_pose(self) -> Pose:
+                self.world_calls += 1
+                return self._pose
+
+        far = Node("bolt", Pose(px=9000.0, pz=9000.0))
+        flange = Node("Flange", Pose(px=100.0, pz=200.0), [far])
+        root = Node("Robot", Pose(px=10.0), [flange])
+
+        class SampleRobot:
+            name = "R"
+            product = root
+            _joints = [0.0] * 6
+            sets = 0
+
+            def get_joint_values(self) -> list[float]:
+                return list(self._joints)
+
+            def set_joint_values(self, values: list[float]) -> None:
+                self.sets += 1
+                self._joints = list(values)
+
+        robot = SampleRobot()
+        joints = reachable_joint_radians(robot)
+        pose = reachable_cartesian_pose(robot, joints)
+        assert pose.px == 100.0
+        assert pose.pz == 200.0
+        assert flange.world_calls == 1
+        assert far.world_calls == 0
+        pose_again = reachable_cartesian_pose(robot, joints)
+        assert pose_again.px == 100.0
+        assert robot.sets == 2
+
     def test_robot_world_pose_swallows_missing_position(self) -> None:
         class BrokenRobot:
             name = "020RB_100 (KR210_R2700-2)"

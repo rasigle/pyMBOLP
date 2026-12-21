@@ -11,7 +11,7 @@ from typing import Any
 
 from pyv5robotlib import Robot, V5Tag
 from pyv5robotlib.core.pose import Pose
-from pyv5robotlib.robot._com import COM_ERRORS, try_set_name
+from pyv5robotlib.robot._com import COM_ERRORS, LiveObjectMap, try_set_name
 from pyv5robotlib.robot.generic_action import (
     ensure_generic_action as _ensure_generic_action,
 )
@@ -71,6 +71,8 @@ _CARTESIAN_METERS_LIMIT = 20.0
 _TCP_NAME_HINTS = ("tcp", "flange", "tool")
 _COM_ERRORS = COM_ERRORS
 _PLACE_ERRORS = (*COM_ERRORS, AttributeError, TypeError, RuntimeError, ValueError)
+_tcp_product_by_robot = LiveObjectMap()
+_tcp_pose_by_robot = LiveObjectMap()
 
 __all__ = [
     "CARTESIAN_CONFIG_S2",
@@ -683,6 +685,14 @@ def _robot_world_pose(robot: Any | None) -> Pose | None:
 def _tcp_pose_at_joints(robot: Any | None, joints: Sequence[float]) -> Pose | None:
     if robot is None or not joints:
         return None
+    joints_key = tuple(float(value) for value in joints)
+    poses: dict[tuple[float, ...], Pose] = _tcp_pose_by_robot.get(robot)
+    if poses is None:
+        poses = {}
+        _tcp_pose_by_robot.store(robot, poses)
+    cached = poses.get(joints_key)
+    if cached is not None:
+        return cached
     setter = getattr(robot, "set_joint_values", None)
     getter = getattr(robot, "get_joint_values", None)
     if not callable(setter):
@@ -698,7 +708,7 @@ def _tcp_pose_at_joints(robot: Any | None, joints: Sequence[float]) -> Pose | No
     except _PLACE_ERRORS:
         return None
     try:
-        return _best_tcp_pose(robot)
+        pose = _best_tcp_pose(robot)
     finally:
         if previous:
             try:
@@ -708,42 +718,86 @@ def _tcp_pose_at_joints(robot: Any | None, joints: Sequence[float]) -> Pose | No
                     "Could not restore joint values on '%s' after TCP sample.",
                     getattr(robot, "name", ""),
                 )
+    if pose is not None:
+        poses[joints_key] = pose
+    return pose
 
 
 def _best_tcp_pose(robot: Any) -> Pose | None:
     product = getattr(robot, "product", None)
-    named: Pose | None = None
-    farthest: Pose | None = None
+    if product is None:
+        return None
+    cached_product = _tcp_product_by_robot.get(robot)
+    if cached_product is not None:
+        return _product_world_pose(cached_product)
+
+    named_product: Any = None
+    named_pose: Pose | None = None
+    farthest_product: Any = None
+    farthest_pose: Pose | None = None
     farthest_dist = 0.0
-    for child in _walk_products(product):
-        pose = _product_world_pose(child)
-        if pose is None or _is_origin_pose(pose):
-            continue
-        label = (getattr(child, "name", None) or "").casefold()
-        if any(hint in label for hint in _TCP_NAME_HINTS):
-            named = pose
-            break
-        dist = pose.px * pose.px + pose.py * pose.py + pose.pz * pose.pz
-        if dist > farthest_dist:
-            farthest = pose
-            farthest_dist = dist
-    return named if named is not None else farthest
+
+    def visit(node: Any, depth: int, parent_pose: Pose | None) -> None:
+        nonlocal named_product, named_pose, farthest_product, farthest_pose, farthest_dist
+        if node is None or depth > 12:
+            return
+        pose = _node_world_pose(node, parent_pose)
+        if pose is not None and not _is_origin_pose(pose):
+            label = (getattr(node, "name", None) or "").casefold()
+            if any(hint in label for hint in _TCP_NAME_HINTS):
+                named_product = node
+                named_pose = pose
+                return
+            dist = pose.px * pose.px + pose.py * pose.py + pose.pz * pose.pz
+            if dist > farthest_dist:
+                farthest_product = node
+                farthest_pose = pose
+                farthest_dist = dist
+        for child in _product_children(node):
+            visit(child, depth + 1, pose)
+            if named_product is not None:
+                return
+
+    visit(product, 0, None)
+    chosen = named_product if named_product is not None else farthest_product
+    if chosen is not None:
+        _tcp_product_by_robot.store(robot, chosen)
+    return named_pose if named_pose is not None else farthest_pose
 
 
-def _walk_products(product: Any, *, depth: int = 0) -> list[Any]:
-    if product is None or depth > 12:
-        return []
-    found = [product]
+def _product_children(product: Any) -> list[Any]:
     getter = getattr(product, "get_children", None)
-    children: list[Any] = []
-    if callable(getter):
-        try:
-            children = list(getter() or [])
-        except _PLACE_ERRORS:
-            children = []
-    for child in children:
-        found.extend(_walk_products(child, depth=depth + 1))
-    return found
+    if not callable(getter):
+        return []
+    try:
+        return list(getter() or [])
+    except _PLACE_ERRORS:
+        return []
+
+
+def _node_world_pose(node: Any, parent_pose: Pose | None) -> Pose | None:
+    if parent_pose is not None:
+        composed = _compose_local_pose(parent_pose, node)
+        if composed is not None:
+            return composed
+    return _product_world_pose(node)
+
+
+def _compose_local_pose(parent_pose: Pose, node: Any) -> Pose | None:
+    getter = getattr(node, "get_local_pose", None)
+    if not callable(getter):
+        return None
+    try:
+        local = getter()
+    except _PLACE_ERRORS:
+        return None
+    if not isinstance(local, Pose):
+        return None
+    return Pose.matrix_to_pose(
+        Pose.matrix_multiply(
+            Pose.pose_to_matrix(local), Pose.pose_to_matrix(parent_pose)
+        )
+    )
 
 
 def _product_world_pose(product: Any) -> Pose | None:
