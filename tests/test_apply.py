@@ -546,8 +546,9 @@ class TestWriter:
                 ),
             ),
         )
+        process_tag = FakeTag("T1")
         result = V5ActionCatalogWriter(
-            robot, motion_tag=FakeTag("T1"), complete_program=True
+            robot, motion_tag=process_tag, complete_program=True
         ).apply(plan)  # type: ignore[arg-type]
         assert result.ok
         assert result.tasks == 1
@@ -572,6 +573,8 @@ class TestWriter:
         assert (VIA_TO_OPERATION_NAME, 1) in via_modes
         assert (VIA_OFF_OPERATION_NAME, 1) in via_modes
         assert ("Init", 0) in via_modes
+        assert process_tag.world_pose.px == VIA_FALLBACK_X_MM
+        assert process_tag.world_pose.pz == VIA_FALLBACK_Z_MM
 
     def test_motion_command_sets_ptp_lin_or_circ(self, monkeypatch: Any) -> None:
         robot = FakeRobot()
@@ -636,9 +639,7 @@ class TestWriter:
     def test_home_joint_values_use_reachable_ready_pose(self) -> None:
         writer = V5ActionCatalogWriter(FakeRobot())
         joints = writer._home_joint_values()
-        assert joints == [
-            math.radians(value) for value in REACHABLE_JOINT_DEGREES
-        ]
+        assert joints == [math.radians(value) for value in REACHABLE_JOINT_DEGREES]
         assert math.degrees(joints[1]) == pytest.approx(-90.0)
         assert math.degrees(joints[2]) == pytest.approx(90.0)
 
@@ -647,9 +648,7 @@ class TestWriter:
         robot.get_joint_values = lambda: [0.0] * 7  # type: ignore[method-assign]
         joints = reachable_joint_radians(robot)
         assert len(joints) == 7
-        assert joints[:6] == [
-            math.radians(value) for value in REACHABLE_JOINT_DEGREES
-        ]
+        assert joints[:6] == [math.radians(value) for value in REACHABLE_JOINT_DEGREES]
         assert joints[6] == 0.0
 
     def test_ptp_process_motion_gets_reachable_joint_target(
@@ -730,6 +729,33 @@ class TestWriter:
         assert off.px == 300.0
         assert off.py == 20.0
         assert off.pz == 300.0
+
+    def test_via_tags_place_approach_and_retract(self, monkeypatch: Any) -> None:
+        group = FakeGroup(DEFAULT_TAG_GROUP)
+        monkeypatch.setattr(
+            "mbolp.actions.apply._catalog_tag_group",
+            lambda *_args, **_kwargs: group,
+        )
+        process = FakeTag("C110")
+        pose = Pose(px=100.0, py=0.0, pz=200.0)
+        writer = V5ActionCatalogWriter(FakeRobot())
+        via_to, via_off = writer._via_tags(
+            PlannedTask(
+                name="C110",
+                proc="C110",
+                display_name=None,
+                source_path=None,
+                operations=(),
+            ),
+            process,
+            pose,
+        )
+        assert via_to is not None
+        assert via_off is not None
+        assert via_to.world_pose.px == 100.0
+        assert via_to.world_pose.pz == 400.0
+        assert via_off.world_pose.px == 300.0
+        assert via_off.world_pose.pz == 200.0
 
     def test_via_cartesian_pose_offsets_process_tag(self) -> None:
         tag = SimpleNamespace(get_world_pose=lambda: Pose(px=10.0, py=20.0, pz=30.0))

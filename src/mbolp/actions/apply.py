@@ -158,9 +158,7 @@ class V5ActionCatalogWriter:
             return result
 
         self._program_joints = self._home_joint_values()
-        self._program_pose = reachable_cartesian_pose(
-            self.robot, self._program_joints
-        )
+        self._program_pose = reachable_cartesian_pose(self.robot, self._program_joints)
         if self.motion_tag is not None:
             _place_tag_pose(self.motion_tag, self._program_pose)
         tags_by_proc = self._motion_tags_by_proc(tasks)
@@ -366,7 +364,7 @@ class V5ActionCatalogWriter:
         task: Any,
         used_names: set[str],
         joints: Sequence[float],
-    ) -> None:
+    ) -> Any:
         name = unique_name(
             (HOME_OPERATION_NAME,), used_names, fallback=HOME_OPERATION_NAME
         )

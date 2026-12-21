@@ -6,10 +6,12 @@ All notable changes to the `pyMBOLP` project are recorded here.
 
 ### Added
 
-- Process RobotTasks are written as a runnable program: `HOME` (joint target),
-  `ViaTo` (cartesian approach), the process operations, `ViaOff` (cartesian
-  retract), then `HOME` again with the same joints. Motion commands get an
-  explicit PTP, LIN, or CIRC RobotMotion. Every RobotMotion sets tool and base
+- Process RobotTasks are written as a runnable program: `HOME` (joint target
+  `0, -90, 90, 0, 0, 0` deg), `ViaTo` (cartesian approach), the process
+  operations, `ViaOff` (cartesian retract), then `HOME` again with the same
+  joints. Via and process tags sit at a reachable cartesian matching that
+  pose. Motion commands get an explicit PTP, LIN, or CIRC RobotMotion. PTP
+  also gets the same joint target. Every RobotMotion sets tool and base
   profile 1.
 
 - `InputData.MbolpVersion` (`4.2`) is the global MBOLP version. Omitted work folders are created under `MBOLP_V4.2/` instead of `work/`. `MBOLPTargetPath` and `DefaultFolders` paths may use `{MbolpVersion}` and `{MbolpFolder}`. `{MbolpVersion}` in Technology XML comments uses this value.

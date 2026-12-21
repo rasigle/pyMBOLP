@@ -203,9 +203,9 @@ For each `Technology#*.xml` file:
 
 - one RobotTask named after the PROC code
 - a runnable program inside that task:
-  `HOME` (joint target from the robot HOME position, or current joints),
-  `ViaTo` (cartesian tag, approach), the process operations, `ViaOff`
-  (cartesian tag, retract), then `HOME` again with the same joints
+  `HOME` (joint target `0, -90, 90, 0, 0, 0` degrees, padded to the robot
+  DOF count), `ViaTo` (cartesian tag, approach), the process operations,
+  `ViaOff` (cartesian tag, retract), then `HOME` again with the same joints
 - one process operation per `ActionCommand`, named exactly as the command
   `Name` (including `#`)
 - one generic action with that same name as a child of the operation (the
@@ -220,9 +220,12 @@ Delay and Trace commands stay action-only. Motion commands
 RobotMotion that targets a catalog tag in the document TagList. That tag is
 named after the process code and has a `PROC` attribute with the same value.
 The motion type is PTP (joint), LIN, or CIRC from the command name
-(`Key_PTP_SPOT`, `LIN_MB_CL_Process`, `ArcMoveCIRC`). Every RobotMotion,
-including HOME and ViaPoints, is assigned tool and base number 1
-(`TOOL1` / `BASE1`). LIN and CIRC also get a cartesian `m/s` motion profile.
+(`Key_PTP_SPOT`, `LIN_MB_CL_Process`, `ArcMoveCIRC`). Process and via tags
+are placed at a reachable cartesian that matches that home pose (DELMIA FK
+when available, otherwise a workspace point in front of the robot). PTP
+motions also get the same joint target. Every RobotMotion, including HOME
+and ViaPoints, is assigned tool and base number 1 (`TOOL1` / `BASE1`).
+LIN and CIRC also get a cartesian `m/s` motion profile.
 
 For each non-process UserTech XML (no ProcessCode in MasterConfig, and not
 a `NoDelivery` package or XML name):
