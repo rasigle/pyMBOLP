@@ -204,8 +204,36 @@ class TestFirstOrCreateTag:
         tag = first_or_create_tag(  # type: ignore[arg-type]
             FakeRobot(), session=session, proc="131"
         )
-        assert tag.name == "ErtcCatalogTag_131"
+        assert tag.name == f"{DEFAULT_TAG}_131"
         assert tag.parameters.values["PROC"] == "131"
+
+    def test_created_tag_passes_document_when_writing_proc(
+        self, monkeypatch: Any
+    ) -> None:
+        group = FakeGroup(DEFAULT_TAG_GROUP)
+        monkeypatch.setattr(
+            "pyv5robotlib.robot.tag_group.V5TagGroup.ensure_in_document",
+            lambda _document, _name: group,
+        )
+        captured: dict[str, Any] = {}
+
+        def fake_set_tag_proc(
+            tag: Any, proc: str, *, document: Any | None = None
+        ) -> None:
+            captured["tag"] = tag
+            captured["proc"] = proc
+            captured["document"] = document
+            tag.parameters.values["PROC"] = proc
+
+        monkeypatch.setattr("mbolp.actions.apply.set_tag_proc", fake_set_tag_proc)
+        document = object()
+        session = SimpleNamespace(active_document=lambda: document)
+        tag = first_or_create_tag(  # type: ignore[arg-type]
+            FakeRobot(), session=session, proc="212"
+        )
+        assert tag.name == f"{DEFAULT_TAG}_212"
+        assert captured["proc"] == "212"
+        assert captured["document"] is document
 
 
 class TestSetActionAttributes:
@@ -326,14 +354,6 @@ class TestWriter:
             created.append(("action", planned.name, planned.action_type, ref_name))
             return SimpleNamespace(name=planned.name, parameters=FakeParameters())
 
-        procs: list[str | None] = []
-
-        def fake_first_or_create_tag(
-            _robot: Any, *, session: Any = None, proc: str | None = None
-        ) -> FakeTag:
-            procs.append(proc)
-            return FakeTag("T1")
-
         monkeypatch.setattr(
             "mbolp.actions.apply.create_named_operation", fake_create_named_operation
         )
@@ -344,9 +364,6 @@ class TestWriter:
             "mbolp.actions.apply.ensure_generic_action", fake_ensure_generic_action
         )
         monkeypatch.setattr("mbolp.actions.apply.set_via_mode", lambda *_: None)
-        monkeypatch.setattr(
-            "mbolp.actions.apply.first_or_create_tag", fake_first_or_create_tag
-        )
 
         plan = (
             PlannedTask(
@@ -381,7 +398,9 @@ class TestWriter:
             ),
         )
 
-        result = V5ActionCatalogWriter(robot).apply(plan)  # type: ignore[arg-type]
+        result = V5ActionCatalogWriter(robot, motion_tag=FakeTag("T1")).apply(
+            plan
+        )  # type: ignore[arg-type]
         assert result.ok
         assert result.tasks == 1
         assert result.operations == 2
@@ -397,7 +416,6 @@ class TestWriter:
         assert created[4][0] == "action"
         assert created[4][1] == "MB_Clinching.Init"
         assert created[4][3] is None
-        assert procs == ["C110"]
 
     def test_records_operation_errors_and_continues(self, monkeypatch: Any) -> None:
         robot = FakeRobot()
@@ -577,17 +595,59 @@ class TestWriter:
         robot = FakeRobot()
         tagged = V5ActionCatalogWriter(robot, motion_tag=FakeTag("T"))
         assert tagged._motion_tags_by_proc((motion_task,)) == {}
-        created: list[str] = []
+        group = FakeGroup(DEFAULT_TAG_GROUP)
+        ensured: list[str] = []
         monkeypatch.setattr(
-            "mbolp.actions.apply.first_or_create_tag",
-            lambda _robot, session=None, proc=None: (
-                created.append(proc or "") or FakeTag(proc or "T")
-            ),
+            "mbolp.actions.apply._catalog_tag_group",
+            lambda *_args, **_kwargs: ensured.append(DEFAULT_TAG_GROUP) or group,
         )
+        monkeypatch.setattr("mbolp.actions.apply.set_tag_proc", lambda *_a, **_k: None)
         writer = V5ActionCatalogWriter(robot)
         tags = writer._motion_tags_by_proc((motion_task, duplicate, idle))
         assert list(tags) == ["C110"]
-        assert created == ["C110"]
+        assert ensured == [DEFAULT_TAG_GROUP]
+        assert tags["C110"].name == "C110"
+
+    def test_motion_tags_share_one_document_tag_group(self, monkeypatch: Any) -> None:
+        action = PlannedAction(
+            name="Key_LIN",
+            action_type="Delay",
+            proc="212",
+            olp_info="OLPMoveAction",
+        )
+        motion = PlannedOperation(
+            name="Key_LIN", action=action, needs_robot_motion=True
+        )
+        tasks = (
+            PlannedTask(
+                name="A",
+                proc="212",
+                display_name=None,
+                source_path=None,
+                operations=(motion,),
+            ),
+            PlannedTask(
+                name="B",
+                proc="C110",
+                display_name=None,
+                source_path=None,
+                operations=(motion,),
+            ),
+        )
+        group = FakeGroup(DEFAULT_TAG_GROUP)
+        ensured: list[str] = []
+        monkeypatch.setattr(
+            "mbolp.actions.apply._catalog_tag_group",
+            lambda *_args, **_kwargs: ensured.append(group.name) or group,
+        )
+        monkeypatch.setattr("mbolp.actions.apply.set_tag_proc", lambda *_a, **_k: None)
+        writer = V5ActionCatalogWriter(FakeRobot())
+        tags = writer._motion_tags_by_proc(tasks)
+        assert ensured == [DEFAULT_TAG_GROUP]
+        assert set(tags) == {"212", "C110"}
+        assert tags["212"].name == f"{DEFAULT_TAG}_212"
+        assert tags["C110"].name == "C110"
+        assert group.get_tags() == [tags["212"], tags["C110"]]
 
     def test_delete_task_skips_missing_task(self) -> None:
         robot = FakeRobot()

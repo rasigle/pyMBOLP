@@ -1,15 +1,49 @@
 {
     "InputData": {
-        "KUKAUserTechKopPackagesRootPath": ""
+        "KUKAUserTechKopPackagesRootPath": "D:\\Work\\03_Technologie\\Mercedes DailyBundle\\20261216",
+        "MBOLPTargetPath": "MBOLP_V4.2\\final_package"
     },
     "Settings": {
+        "KopExtraction": {
+            "IncludeUserXmlWithoutInlineCommands": true
+        },
+        "TechnologyConversion": {
+            "RequireProcessCode": true,
+            "KfdxFolder": "",
+            "CGRFolder": "",
+            "DefaultIcon": "I_GbfPCA_ADH",
+            "Point": {
+                "UdfType": "DCMWld_CAR_Point"
+            },
+            "Curve": {
+                "PointGap": "10"
+            }
+        },
+        "DefaultFolders": {
+            "UserTechs": "MBOLP_V4.2/01_UserTechs",
+            "SortedUserTechs": "MBOLP_V4.2/02_SortedUserTechs",
+            "TechnologyXML": "MBOLP_V4.2/03_TechnologyXML",
+            "SortedTechnologyXML": "MBOLP_V4.2/04_SortedTechnologyXML",
+            "Docs": "MBOLP_V4.2/05_docs",
+            "XmlDelivery": "MBOLP_V4.2/xml",
+            "V5ProcessActions": "MBOLP_V4.2/07_V5ProcessActions"
+        },
         "Build": {
             "Extract": true,
             "Convert": true,
             "Source": true,
             "Docs": true,
             "V5Process": false,
-            "V5Nonprocess": false
+            "V5Nonprocess": false,
+            "V5DownloadProcess": false,
+            "Clean": false
+        },
+        "V5Actions": {
+            "TaskName": "{TagGroupName}_{TechnologyCode}"
+        },
+        "Documentation": {
+            "WritePowerPoint": true,
+            "PptxTemplate": "config/MBOLP.potx"
         }
     },
     "UserTechs": {

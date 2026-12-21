@@ -1,6 +1,6 @@
 # MBOLP
 
-[![CI](https://github.com/rasigle/pyMBOLP/actions/workflows/ci.yml/badge.svg)](https://github.com/rasigle/pyErtcActions/actions/workflows/ci.yml)
+[![CI](https://github.com/rasigle/pyMBOLP/actions/workflows/ci.yml/badge.svg)](https://github.com/rasigle/pyMBOLP/actions/workflows/ci.yml)
 
 A build pipeline for the Mercedes-Benz Offline Programming (OLP) package `MBOLP`.
 
@@ -158,13 +158,13 @@ Planning from XML does not need V5.
 Development uses sibling checkouts and uv:
 
 ```powershell
-git clone https://github.com/rasigle/pyErtcActions.git
+git clone https://github.com/rasigle/pyMBOLP.git
 git clone https://github.com/rasigle/pyv5.git
 git clone https://github.com/rasigle/pyV5RobotLib.git
 git clone https://github.com/rasigle/pyMercedes.git
 git clone https://github.com/rasigle/pyRobotlib.git
 git clone https://github.com/rasigle/pyKuka.git
-cd pyErtcActions
+cd pyMBOLP
 uv sync
 ```
 

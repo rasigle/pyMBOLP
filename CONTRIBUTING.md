@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for considering a contribution to pyErtcActions.
+Thanks for considering a contribution to pyMBOLP.
 
 ## Development setup
 
@@ -8,11 +8,11 @@ The V5 catalog writer is Windows-only and requires Python 3.11 or newer. The
 unit suite uses XML fixtures and mocks, so CATIA/DELMIA is not required for CI.
 Manual checks of COM behavior do require a licensed, installed V5 session.
 
-Clone pyErtcActions next to pyv5, pyV5RobotLib, pyMercedes, pyRobotLib, and
+Clone pyMBOLP next to pyv5, pyV5RobotLib, pyMercedes, pyRobotLib, and
 pyKuka, then run:
 
 ```powershell
-cd pyErtcActions
+cd pyMBOLP
 uv sync
 ```
 
@@ -21,7 +21,7 @@ uv sync
 ```powershell
 uv run ruff check .
 uv run mypy src
-uv run pytest --cov=mbolp --cov=pyertcactions --cov-report=term-missing
+uv run pytest --cov=mbolp --cov-report=term-missing
 uv run python -m build
 ```
 

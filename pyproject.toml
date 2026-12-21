@@ -3,7 +3,7 @@ requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "pyertcactions"
+name = "pymbolp"
 description = "MBOLP: build a Mercedes-Benz OLP package from KUKA .kop files to V5 actions."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -42,10 +42,10 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/rasigle/pyErtcActions"
-Repository = "https://github.com/rasigle/pyErtcActions"
-Issues = "https://github.com/rasigle/pyErtcActions/issues"
-Changelog = "https://github.com/rasigle/pyErtcActions/blob/master/CHANGELOG.md"
+Homepage = "https://github.com/rasigle/pyMBOLP"
+Repository = "https://github.com/rasigle/pyMBOLP"
+Issues = "https://github.com/rasigle/pyMBOLP/issues"
+Changelog = "https://github.com/rasigle/pyMBOLP/blob/master/CHANGELOG.md"
 
 [project.optional-dependencies]
 test = [
@@ -58,11 +58,10 @@ docs = [
 
 [project.scripts]
 mbolp = "mbolp.__main__:main"
-pyertcactions = "mbolp.actions.__main__:main"
 
 [dependency-groups]
 dev = [
-    "pyertcactions[test,docs]",
+    "pymbolp[test,docs]",
     "build",
     "mypy>=2.4.0",
     "black>=26.10.1",
@@ -74,11 +73,10 @@ version = { attr = "mbolp.version.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["mbolp*", "pyertcactions*"]
+include = ["mbolp*"]
 
 [tool.setuptools.package-data]
 mbolp = ["py.typed"]
-pyertcactions = ["py.typed"]
 
 [tool.uv]
 default-groups = ["dev"]
@@ -97,7 +95,7 @@ pythonpath = ["src"]
 
 [tool.coverage.run]
 branch = true
-source = ["mbolp", "pyertcactions"]
+source = ["mbolp"]
 
 [tool.coverage.report]
 show_missing = true
@@ -126,7 +124,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["mbolp", "pyertcactions"]
+known-first-party = ["mbolp"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "N802", "PLW0108"]

@@ -12,7 +12,7 @@ call %venv_folder%\Scripts\activate
 echo.
 
 echo Running tests and creating coverage report
-pytest --cov=mbolp --cov=pyertcactions --cov-report=html tests
+pytest --cov=mbolp --cov-report=html tests
 
 if exist htmlcov\index.html (
     echo Opening coverage report

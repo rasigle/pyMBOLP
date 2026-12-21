@@ -25,8 +25,8 @@ from pyv5robotlib.robot.motion import (
     tool_profile_candidates,
 )
 from pyv5robotlib.robot.parameters import set_string_parameter, set_tag_user_property
-from pyv5robotlib.robot.tag import first_tag_on_robot
-from pyv5robotlib.robot.tag_group import ensure_document_tag
+from pyv5robotlib.robot.tag import active_document, first_tag_on_robot
+from pyv5robotlib.robot.tag_group import V5TagGroup
 from pyv5robotlib.robot.task import (
     ExistingTaskAction,
     clear_operations,
@@ -39,8 +39,8 @@ from mbolp.actions.plan import PlannedAction, PlannedOperation, PlannedTask
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_TAG_GROUP = "ErtcCatalog"
-DEFAULT_TAG = "ErtcCatalogTag"
+DEFAULT_TAG_GROUP = "TechnologyTags"
+DEFAULT_TAG = "Technology"
 _COM_ERRORS = COM_ERRORS
 
 __all__ = [
@@ -138,19 +138,24 @@ class V5ActionCatalogWriter:
         tags: dict[str, V5Tag] = {}
         if self.motion_tag is not None:
             return tags
+
+        group = None
+        document = None
         for planned in tasks:
             if planned.proc in tags:
                 continue
             if not any(op.needs_robot_motion for op in planned.operations):
                 continue
-            tag = first_or_create_tag(
-                self.robot, session=self.session, proc=planned.proc
-            )
+            if group is None:
+                group = _catalog_tag_group(self.robot, session=self.session)
+                document = active_document(self.robot, self.session)
+            tag = _tag_in_catalog_group(group, planned.proc, document=document)
             tags[planned.proc] = tag
             logger.info(
-                "Using tag '%s' (PROC=%s) for motion operations.",
+                "Using tag '%s' (PROC=%s) in group '%s' for motion operations.",
                 tag.name,
                 planned.proc,
+                group.name,
             )
         return tags
 
@@ -242,8 +247,10 @@ def first_or_create_tag(
     """Return a motion-target tag, creating one in the document TagList if needed.
 
     With ``proc``, a catalog tag named after that process is created or reused
-    and ``PROC`` is written on its ``UserRefProperties``. Without ``proc``, an
-    existing robot tag is reused, or a placeholder is created in the TagList.
+    in ``DEFAULT_TAG_GROUP`` and ``PROC`` is written on its
+    ``UserRefProperties``. Every process shares that one TagList group.
+    Without ``proc``, an existing robot tag is reused, or a placeholder is
+    created in the same group.
     """
     process = (proc or "").strip()
     if process:
@@ -261,10 +268,33 @@ def _catalog_tag_for_proc(
     *,
     session: Any | None = None,
 ) -> V5Tag:
+    group = _catalog_tag_group(robot, session=session)
+    return _tag_in_catalog_group(group, proc, document=active_document(robot, session))
+
+
+def _catalog_tag_group(robot: Robot, *, session: Any | None = None) -> V5TagGroup:
+    document = active_document(robot, session)
+    if document is None:
+        raise RuntimeError(
+            f"No tag found for motion operations on '{robot.name}'. "
+            "Open a CATProcess so a tag group can be created in the document "
+            "TagList."
+        )
+    return V5TagGroup.ensure_in_document(document, DEFAULT_TAG_GROUP)
+
+
+def _tag_in_catalog_group(
+    group: V5TagGroup,
+    proc: str | None,
+    *,
+    document: Any | None = None,
+) -> V5Tag:
     tag_name = v5_name(proc, fallback=DEFAULT_TAG) if proc else DEFAULT_TAG
-    tag = ensure_document_tag(robot, DEFAULT_TAG_GROUP, tag_name, session=session)
+    # Remove '212-A', as '-' is not allowed on KUKA controls
+    tag_name = tag_name.replace("-", "")
+    tag = group.ensure_tag(tag_name)
     if proc:
-        set_tag_proc(tag, proc, document=None)
+        set_tag_proc(tag, proc, document=document)
     return tag
 
 

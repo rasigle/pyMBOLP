@@ -23,7 +23,6 @@ def run_coverage():
         "pytest",
         "tests/",
         "--cov=mbolp",
-        "--cov=pyertcactions",
         "--cov-report=term-missing",
         "--cov-report=html",
         "--cov-report=json",
@@ -60,7 +59,7 @@ def analyze_coverage():
     files_coverage = []
     for filepath, file_data in data["files"].items():
         if (
-            "pyertcactions" in filepath or "mbolp" in filepath
+            "mbolp" in filepath
         ) and "test" not in filepath:
             coverage_pct = file_data["summary"]["percent_covered"]
             missing_lines = file_data["summary"]["missing_lines"]
@@ -104,7 +103,7 @@ def analyze_coverage():
 
 def main():
     """Main entry point."""
-    print("pyertcactions coverage checker")
+    print("pyMBOLP coverage checker")
     print("=" * 70)
 
     repo_root = Path(__file__).parent.parent.parent

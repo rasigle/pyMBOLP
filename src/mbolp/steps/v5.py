@@ -126,9 +126,7 @@ def plan_nonprocess_actions(
         source, maps, include_unmapped=include_unmapped, rules=rules
     ):
         if (
-            classify_usertech_bucket(
-                path.parent.name, maps, rules, xml_name=path.name
-            )
+            classify_usertech_bucket(path.parent.name, maps, rules, xml_name=path.name)
             == "NoDelivery"
         ):
             continue

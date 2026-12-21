@@ -32,7 +32,7 @@ All notable changes to the `pyMBOLP` project are recorded here.
 #### Examples and imports
 
 - Example scripts are in `examples/local/` and `examples/json/`. The default steps are `01_extract_usertech.py` to `04_document_xmls.py`. V5 steps are optional.
-- The package is now `mbolp`. `pyertcactions` imports still work as an alias for `mbolp.actions`.
+- The project is `pyMBOLP`. The import package is `mbolp`. The old `pyertcactions` import alias and CLI entry point are removed.
 
 ## 2026.1.1
 
@@ -69,4 +69,4 @@ All notable changes to the `pyMBOLP` project are recorded here.
 - Set `ActionVersion=1.0`, `PROC` and `OLPInfo` on each generic action.
 - Create a RobotMotion to a robot tag before motion actions.
 - Select the robot interactively in DELMIA.
-- Run with `python -m pyertcactions --folder PATH` or `examples/create_actions.py`.
+- Run with `python -m mbolp.actions --folder PATH` or `examples/local/05_create_v5_process_actions.py`.
