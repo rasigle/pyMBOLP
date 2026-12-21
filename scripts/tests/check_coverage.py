@@ -58,9 +58,7 @@ def analyze_coverage():
 
     files_coverage = []
     for filepath, file_data in data["files"].items():
-        if (
-            "mbolp" in filepath
-        ) and "test" not in filepath:
+        if ("mbolp" in filepath) and "test" not in filepath:
             coverage_pct = file_data["summary"]["percent_covered"]
             missing_lines = file_data["summary"]["missing_lines"]
             files_coverage.append((filepath, coverage_pct, missing_lines))
