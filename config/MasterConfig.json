@@ -48,7 +48,7 @@
             "Clean": false
         },
         "V5Actions": {
-            "TaskName": "{TagGroupName}_{TechnologyCode}"
+            "TaskName": "{TagGroupName}_{ProcessCode}"
         },
         "Documentation": {
             "WritePowerPoint": true,
