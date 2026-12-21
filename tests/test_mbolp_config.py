@@ -29,14 +29,26 @@ class TestPaths:
         root = repo_root()
         assert (root / "config" / "MasterConfig.json").is_file()
         layout = default_layout()
-        assert layout.config == root / "config" / "MasterConfig.json"
-        assert layout.usertechs == root / "work" / "01_UserTechs"
-        assert layout.sorted_usertechs == root / "work" / "02_SortedUserTechs"
-        assert layout.ertc == root / "work" / "03_TechnologyXML"
-        assert layout.sorted_ertc == root / "work" / "04_SortedTechnologyXML"
-        assert layout.docs == root / "work" / "05_docs"
+        assert layout.root == Path.cwd()
+        assert layout.config.is_file()
+        assert layout.config.name == "MasterConfig.json"
+        assert isinstance(layout.usertechs, Path)
+        assert isinstance(layout.sorted_usertechs, Path)
+        assert isinstance(layout.ertc, Path)
+        assert isinstance(layout.sorted_ertc, Path)
+        assert isinstance(layout.docs, Path)
         assert isinstance(layout.source, Path)
         assert layout.kops is None or isinstance(layout.kops, Path)
+
+    def test_layout_explicit_root_ignores_cwd(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        other = tmp_path / "other"
+        other.mkdir()
+        monkeypatch.chdir(other)
+        layout = Layout.from_root(tmp_path)
+        assert layout.root == tmp_path
+        assert layout.usertechs == tmp_path / "work" / "01_UserTechs"
 
     def test_layout_from_root(self, tmp_path: Path) -> None:
         layout = Layout.from_root(tmp_path)
@@ -120,7 +132,9 @@ class TestPaths:
         assert layout.pptx_template == tmp_path / "templates" / "deck.potx"
         assert layout.ertc == tmp_path / "work" / "03_TechnologyXML"
 
-    def test_layout_from_config_path(self, tmp_path: Path) -> None:
+    def test_layout_from_config_path(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         config_dir = tmp_path / "config"
         config_dir.mkdir()
         config = config_dir / "MasterConfig.json"
@@ -128,6 +142,7 @@ class TestPaths:
             json.dumps({"Kops": "bundle"}),
             encoding="utf-8",
         )
+        monkeypatch.chdir(tmp_path)
         layout = Layout.from_root(config=config)
         assert layout.root == tmp_path
         assert layout.config == config
@@ -166,8 +181,44 @@ class TestPaths:
             encoding="utf-8",
         )
         layout = Layout.from_root(config=config)
-        assert layout.root == tmp_path
+        assert layout.root == Path.cwd()
         assert layout.kops == kops
+
+    def test_layout_relative_json_folders_join_cwd(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        work = tmp_path / "job"
+        work.mkdir()
+        config = tmp_path / "elsewhere" / "MasterConfig.json"
+        config.parent.mkdir()
+        config.write_text(
+            json.dumps(
+                {
+                    "InputData": {"MBOLPTargetPath": "out/package"},
+                    "Settings": {
+                        "DefaultFolders": {"UserTechs": "out/usertech"},
+                        "Documentation": {"PptxTemplate": "templates/deck.potx"},
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        monkeypatch.chdir(work)
+        layout = Layout.from_root(config=config)
+        assert layout.root == work
+        assert layout.config == config
+        assert layout.usertechs == work / "out" / "usertech"
+        assert layout.source == work / "out" / "package"
+        assert layout.pptx_template == work / "templates" / "deck.potx"
+        assert layout.ertc == work / "work" / "03_TechnologyXML"
+
+    def test_layout_falls_back_to_checkout_config(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.chdir(tmp_path)
+        layout = default_layout()
+        assert layout.root == tmp_path
+        assert layout.config == repo_root() / "config" / "MasterConfig.json"
 
     def test_layout_source_from_default_folders(self, tmp_path: Path) -> None:
         config_dir = tmp_path / "config"

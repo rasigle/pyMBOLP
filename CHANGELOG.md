@@ -17,6 +17,12 @@ All notable changes to pyertcactions are recorded here.
 
 ### Changed
 
+- Relative folder paths in MasterConfig (`DefaultFolders`,
+  `InputData.KUKAUserTechKopPackagesRootPath`, `InputData.MBOLPTargetPath`,
+  `CGRFolder`, and the PowerPoint template) join the current working
+  directory — where `python -m mbolp` is started. `--root` still overrides
+  that base. Absolute paths are used as written. `MasterConfig.json` can
+  live in the checkout (`--config`) without pulling work folders there.
 - Default pipeline examples are extract, convert, assemble, then document
   (`examples/local/01_extract_usertech.py` … `04_document_xmls.py`). V5
   process and non-process examples are optional

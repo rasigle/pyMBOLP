@@ -28,9 +28,10 @@ to XML attribute strings when writing ERTC. Process codes stay strings (`"212"`,
 | `KUKAUserTechKopPackagesRootPath` | string | to run extract | DailyBundle / `.kop` input. Empty until set. CLI `--kops` overrides. |
 | `MBOLPTargetPath` | string | no | Assembled package root. Default `work/06_Source`. |
 
-Relative paths join the repo root. The assemble step (`Settings.Build.Source`)
-writes `xml/` and `Config-Files/` as siblings under this path. See
-[Assembled package](#assembled-package).
+Relative paths join the current working directory (where the tool is started).
+`--root` overrides that base. Absolute paths are used as written. The assemble
+step (`Settings.Build.Source`) writes `xml/` and `Config-Files/` as siblings
+under this path. See [Assembled package](#assembled-package).
 
 ## Settings
 
@@ -58,7 +59,7 @@ the defaults below.
 | --- | --- | --- | --- |
 | `RequireProcessCode` | bool | `true` | Convert only packages that map to a ProcessCode |
 | `KfdxFolder` | string | inferred from the package path | KFDX parent folder |
-| `CGRFolder` | string | unset (skip check) | Fastener CGR lookup root |
+| `CGRFolder` | string | unset (skip check) | Fastener CGR lookup root. Relative paths join the current working directory (or `--root`). |
 | `DefaultIcon` | string | `I_GbfPCA_ADH` | Default ActionCommand icon |
 | `Point` | object | see child | Point-process defaults |
 | `Curve` | object | see child | Curve-process defaults |
@@ -77,7 +78,9 @@ the defaults below.
 
 ### Settings.DefaultFolders
 
-Relative paths join the repo root. Missing keys keep the built-in defaults.
+Relative paths join the current working directory (where the tool is started).
+`--root` overrides that base. Absolute paths are used as written. Missing keys
+keep the built-in defaults (also relative to that base).
 
 | Key | Type | Default | Role |
 | --- | --- | --- | --- |
@@ -148,7 +151,7 @@ and convert trees stay in the numbered work folders.
 | Key | Type | Default | Role |
 | --- | --- | --- | --- |
 | `WritePowerPoint` | bool | `true` | Write the PPTX index |
-| `PptxTemplate` | string | `config/MBOLP.potx` | PowerPoint template path |
+| `PptxTemplate` | string | `config/MBOLP.potx` | PowerPoint template path. Relative paths join the current working directory (or `--root`). |
 
 ## UserTechs
 

@@ -22,7 +22,7 @@ def _add_root(parser: argparse.ArgumentParser) -> None:
         "--root",
         type=Path,
         default=None,
-        help="Checkout root (default: this repo).",
+        help="Workspace root for relative folders (default: current working directory).",
     )
 
 
@@ -31,7 +31,10 @@ def _add_config(parser: argparse.ArgumentParser) -> None:
         "--config",
         type=Path,
         default=None,
-        help="MasterConfig.json (default: config/MasterConfig.json).",
+        help=(
+            "MasterConfig.json (default: ./config/MasterConfig.json, "
+            "else the checkout copy)."
+        ),
     )
 
 
@@ -115,7 +118,10 @@ def main(argv: list[str] | None = None) -> int:
         "--config",
         type=Path,
         default=None,
-        help="MasterConfig.json (default: config/MasterConfig.json).",
+        help=(
+            "MasterConfig.json (default: ./config/MasterConfig.json, "
+            "else the checkout copy)."
+        ),
     )
 
     convert_parser = sub.add_parser(
@@ -147,7 +153,10 @@ def main(argv: list[str] | None = None) -> int:
         "--config",
         type=Path,
         default=None,
-        help="MasterConfig.json (default: config/MasterConfig.json).",
+        help=(
+            "MasterConfig.json (default: ./config/MasterConfig.json, "
+            "else the checkout copy)."
+        ),
     )
 
     source_parser = sub.add_parser(
@@ -187,7 +196,10 @@ def main(argv: list[str] | None = None) -> int:
         "--config",
         type=Path,
         default=None,
-        help="MasterConfig.json (default: config/MasterConfig.json).",
+        help=(
+            "MasterConfig.json (default: ./config/MasterConfig.json, "
+            "else the checkout copy)."
+        ),
     )
     docs_parser.add_argument(
         "--no-pptx",
@@ -226,7 +238,10 @@ def main(argv: list[str] | None = None) -> int:
         "--config",
         type=Path,
         default=None,
-        help="MasterConfig.json (default: config/MasterConfig.json).",
+        help=(
+            "MasterConfig.json (default: ./config/MasterConfig.json, "
+            "else the checkout copy)."
+        ),
     )
 
     build_parser = sub.add_parser(

@@ -74,8 +74,10 @@ uv run python -m mbolp build --v5
 
 A MasterConfig JSON is enough to run the pipeline once
 `InputData.KUKAUserTechKopPackagesRootPath` points at a DailyBundle (or
-pass `--kops`). `Settings.Build` holds boolean step switches (`Extract`,
-`Convert`, `Source`, `Docs`, `V5Process`, `V5Nonprocess`). V5 switches default
+pass `--kops`). Relative folder paths in that JSON join the current working
+directory. `--root` overrides that base. `Settings.Build` holds boolean step
+switches (`Extract`, `Convert`, `Source`, `Docs`, `V5Process`,
+`V5Nonprocess`). V5 switches default
 off because they need an open DELMIA CATProcess. `--v5` / `--no-v5` override
 the V5 switches. Other CLI flags override JSON when you pass them.
 

@@ -104,21 +104,25 @@ class Layout:
     def from_root(
         cls, root: Path | str | None = None, *, config: Path | str | None = None
     ) -> Layout:
+        """Build a layout from ``root`` (default: the current working directory).
+
+        Relative folder paths in MasterConfig join that base. Absolute paths
+        are used as written. ``config`` locates ``MasterConfig.json`` and does
+        not change where relative folders land.
+        """
         config_path = Path(config) if config is not None else None
         if root is not None:
             base = Path(root)
-        elif config_path is not None:
-            resolved = (
-                config_path if config_path.is_absolute() else Path.cwd() / config_path
-            )
-            parent = resolved.parent
-            base = parent.parent if parent.name.casefold() == "config" else parent
+            if not base.is_absolute():
+                base = Path.cwd() / base
         else:
-            base = repo_root()
+            base = Path.cwd()
+
         if config_path is None:
-            config_path = base / "config" / MASTER_CONFIG_NAME
+            config_path = _default_config_path(base, root_given=root is not None)
         elif not config_path.is_absolute():
             config_path = (Path.cwd() / config_path).resolve()
+
         raw = read_config_dict(config_path)
         folders_section = settings_section(
             raw, "DefaultFolders", "FolderSettings", "Folders", "WorkFolders"
@@ -148,7 +152,21 @@ class Layout:
 
 
 def default_layout() -> Layout:
+    """Layout for the current working directory and the default MasterConfig."""
     return Layout.from_root()
+
+
+def _default_config_path(base: Path, *, root_given: bool) -> Path:
+    """Return ``<base>/config/MasterConfig.json``, or the checkout copy.
+
+    An explicit ``root`` always uses that tree, even when the file is missing
+    (tests and ``--root``). With no ``root``, a missing cwd copy falls back to
+    the checkout so ``python -m mbolp`` can run from another directory.
+    """
+    candidate = base / "config" / MASTER_CONFIG_NAME
+    if root_given or candidate.is_file():
+        return candidate
+    return repo_root() / "config" / MASTER_CONFIG_NAME
 
 
 def require_kops(
@@ -255,6 +273,7 @@ def _first_nonempty(source: Mapping[str, object], *keys: str) -> object:
 
 
 def _optional_folder(root: Path, value: object) -> Path | None:
+    """Return ``value`` as a path. Relative paths join ``root`` (cwd or ``--root``)."""
     text = str(value).strip() if value is not None else ""
     if not text:
         return None
