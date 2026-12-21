@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import zipfile
+from dataclasses import replace
 from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
@@ -9,6 +10,7 @@ from typing import Any
 import pytest
 
 from mbolp.__main__ import main
+from mbolp.config import clean_layout_dirs
 from mbolp.paths import Layout
 from mbolp.pipeline import STEPS, build, run_steps
 from mbolp.report.document import document_xmls
@@ -402,6 +404,96 @@ class TestPipeline:
         assert result.ok is False
         assert "Unknown step" in result.errors[0]
 
+    def test_build_clean_removes_output_folders(
+        self, tmp_path: Path, monkeypatch: Any
+    ) -> None:
+        monkeypatch.setattr(
+            "mbolp.pipeline.extract_usertech",
+            lambda *_args, **_kwargs: SimpleNamespace(),
+        )
+        monkeypatch.setattr(
+            "mbolp.pipeline.convert_usertech_to_ertc",
+            lambda *_args, **_kwargs: SimpleNamespace(),
+        )
+        monkeypatch.setattr(
+            "mbolp.pipeline.assemble_source_folder",
+            lambda *_args, **_kwargs: SimpleNamespace(),
+        )
+        monkeypatch.setattr(
+            "mbolp.pipeline.document_xmls",
+            lambda *_args, **_kwargs: SimpleNamespace(),
+        )
+        layout = Layout.from_root(tmp_path)
+        stale = layout.usertechs / "old.xml"
+        stale.parent.mkdir(parents=True)
+        stale.write_text("stale", encoding="utf-8")
+        docs = layout.docs / "old.md"
+        docs.parent.mkdir(parents=True)
+        docs.write_text("stale", encoding="utf-8")
+        layout.source.mkdir(parents=True)
+        (layout.source / "old.txt").write_text("stale", encoding="utf-8")
+        result = build(kops=tmp_path / "kops", layout=layout, clean=True)
+        assert result.ok
+        assert not stale.exists()
+        assert not docs.exists()
+        assert not layout.source.exists()
+        assert layout.usertechs in result.cleaned
+        assert layout.docs in result.cleaned
+        assert layout.source in result.cleaned
+
+    def test_build_clean_from_master_config(
+        self, tmp_path: Path, monkeypatch: Any
+    ) -> None:
+        monkeypatch.setattr(
+            "mbolp.pipeline.extract_usertech",
+            lambda *_args, **_kwargs: SimpleNamespace(),
+        )
+        monkeypatch.setattr(
+            "mbolp.pipeline.convert_usertech_to_ertc",
+            lambda *_args, **_kwargs: SimpleNamespace(),
+        )
+        config_dir = tmp_path / "config"
+        config_dir.mkdir()
+        (config_dir / "MasterConfig.json").write_text(
+            '{"Settings": {"Build": {"Source": false, "Docs": false, "Clean": true}}}',
+            encoding="utf-8",
+        )
+        layout = Layout.from_root(tmp_path)
+        stale = layout.ertc / "Technology#old.xml"
+        stale.parent.mkdir(parents=True)
+        stale.write_text("stale", encoding="utf-8")
+        result = build(layout=layout)
+        assert result.ok
+        assert not stale.exists()
+        assert layout.ertc in result.cleaned
+
+    def test_run_steps_clean_only_named_step_outputs(
+        self, tmp_path: Path, monkeypatch: Any
+    ) -> None:
+        monkeypatch.setattr(
+            "mbolp.pipeline.convert_usertech_to_ertc",
+            lambda *_args, **_kwargs: SimpleNamespace(),
+        )
+        layout = Layout.from_root(tmp_path)
+        extract_stale = layout.usertechs / "keep.xml"
+        extract_stale.parent.mkdir(parents=True)
+        extract_stale.write_text("keep", encoding="utf-8")
+        convert_stale = layout.ertc / "Technology#old.xml"
+        convert_stale.parent.mkdir(parents=True)
+        convert_stale.write_text("stale", encoding="utf-8")
+        result = run_steps(("convert",), layout=layout, clean=True)
+        assert result.ok
+        assert extract_stale.is_file()
+        assert not convert_stale.exists()
+        assert layout.ertc in result.cleaned
+        assert layout.usertechs not in result.cleaned
+
+    def test_clean_refuses_workspace_root(self, tmp_path: Path) -> None:
+        layout = Layout.from_root(tmp_path)
+        replaced = replace(layout, usertechs=tmp_path)
+        with pytest.raises(ValueError, match="Refusing to clean"):
+            clean_layout_dirs(replaced, "usertechs")
+
     def test_all_step_names_are_known(self) -> None:
         assert STEPS == (
             "extract",
@@ -624,7 +716,7 @@ class TestCli:
 
         def fake_build(**kwargs: Any) -> SimpleNamespace:
             captured.update(kwargs)
-            return SimpleNamespace(steps=["extract"], errors=[], ok=True)
+            return SimpleNamespace(steps=["extract"], errors=[], ok=True, cleaned=[])
 
         monkeypatch.setattr("mbolp.__main__.build", fake_build)
         assert main(["build", "--root", str(tmp_path)]) == 0
@@ -635,7 +727,7 @@ class TestCli:
 
         def fake_build(**kwargs: Any) -> SimpleNamespace:
             captured.update(kwargs)
-            return SimpleNamespace(steps=["extract"], errors=[], ok=True)
+            return SimpleNamespace(steps=["extract"], errors=[], ok=True, cleaned=[])
 
         monkeypatch.setattr("mbolp.__main__.build", fake_build)
         config = tmp_path / "recipe.json"
@@ -649,7 +741,7 @@ class TestCli:
 
         def fake_build(**kwargs: Any) -> SimpleNamespace:
             captured.update(kwargs)
-            return SimpleNamespace(steps=["extract"], errors=[], ok=True)
+            return SimpleNamespace(steps=["extract"], errors=[], ok=True, cleaned=[])
 
         monkeypatch.setattr("mbolp.__main__.build", fake_build)
         assert main(["build", "--root", str(tmp_path), "--v5"]) == 0
@@ -657,19 +749,47 @@ class TestCli:
         assert main(["build", "--root", str(tmp_path), "--no-v5"]) == 0
         assert captured["include_v5"] is False
 
+    def test_build_command_clean_flag(self, tmp_path: Path, monkeypatch: Any) -> None:
+        captured: dict[str, Any] = {}
+
+        def fake_build(**kwargs: Any) -> SimpleNamespace:
+            captured.update(kwargs)
+            return SimpleNamespace(steps=["extract"], errors=[], ok=True, cleaned=[])
+
+        monkeypatch.setattr("mbolp.__main__.build", fake_build)
+        assert main(["build", "--root", str(tmp_path), "--clean"]) == 0
+        assert captured["clean"] is True
+        assert main(["build", "--root", str(tmp_path), "--no-clean"]) == 0
+        assert captured["clean"] is False
+        assert main(["build", "--root", str(tmp_path)]) == 0
+        assert captured["clean"] is None
+
     def test_run_selected_steps(self, tmp_path: Path, monkeypatch: Any) -> None:
         captured: dict[str, Any] = {}
 
         def fake_run(steps: Any, **kwargs: Any) -> SimpleNamespace:
             captured["steps"] = list(steps)
             captured["kops"] = kwargs.get("kops")
-            return SimpleNamespace(steps=list(steps), errors=[], ok=True)
+            return SimpleNamespace(steps=list(steps), errors=[], ok=True, cleaned=[])
 
         monkeypatch.setattr("mbolp.__main__.run_steps", fake_run)
         kops = tmp_path / "kops"
         assert main(["run", "--steps", "extract", "convert", "--kops", str(kops)]) == 0
         assert captured["steps"] == ["extract", "convert"]
         assert captured["kops"] == kops
+
+    def test_run_command_clean_flag(self, tmp_path: Path, monkeypatch: Any) -> None:
+        captured: dict[str, Any] = {}
+
+        def fake_run(steps: Any, **kwargs: Any) -> SimpleNamespace:
+            captured["steps"] = list(steps)
+            captured["clean"] = kwargs.get("clean")
+            return SimpleNamespace(steps=list(steps), errors=[], ok=True, cleaned=[])
+
+        monkeypatch.setattr("mbolp.__main__.run_steps", fake_run)
+        assert main(["run", "--steps", "convert", "--clean"]) == 0
+        assert captured["steps"] == ["convert"]
+        assert captured["clean"] is True
 
 
 USERTECH_XML = """\

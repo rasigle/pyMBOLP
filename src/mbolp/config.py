@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import shutil
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -61,6 +63,27 @@ _BUILD_STEP_KEYS = {
     ),
 }
 DEFAULT_PROCESS_TASK_NAME = "{TagGroupName}_{TechnologyCode}"
+LAYOUT_OUTPUT_FIELDS = (
+    "usertechs",
+    "sorted_usertechs",
+    "ertc",
+    "sorted_ertc",
+    "docs",
+    "source",
+    "xml_delivery",
+    "v5_process_actions",
+)
+_STEP_OUTPUT_FIELDS = {
+    "extract": ("usertechs", "sorted_usertechs"),
+    "convert": ("ertc", "sorted_ertc"),
+    "source": ("source",),
+    "docs": ("docs",),
+    "v5-process": (),
+    "v5-nonprocess": (),
+    "v5-download-process": ("v5_process_actions",),
+}
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,6 +125,7 @@ class BuildSettings:
     v5_process: bool = False
     v5_nonprocess: bool = False
     v5_download_process: bool = False
+    clean: bool = False
 
     @property
     def steps(self) -> tuple[str, ...]:
@@ -320,6 +344,7 @@ def _parse_build_settings(
             defaults.v5_download_process,
             include_v5=include_v5,
         ),
+        clean=_as_bool(_first_mapping_value(build, "Clean", "clean"), defaults.clean),
     )
 
 
@@ -350,20 +375,66 @@ def load_sort_rules(path: Path | str | None = None) -> SortRules:
 
 def ensure_layout_dirs(layout: Layout, *names: str) -> None:
     """Create selected layout folders. ``names`` are Layout field names."""
-    fields: Iterable[str] = names or (
-        "usertechs",
-        "sorted_usertechs",
-        "ertc",
-        "sorted_ertc",
-        "docs",
-        "source",
-        "xml_delivery",
-        "v5_process_actions",
-    )
+    fields: Iterable[str] = names or LAYOUT_OUTPUT_FIELDS
     for name in fields:
         path = getattr(layout, name)
         if isinstance(path, Path):
             path.mkdir(parents=True, exist_ok=True)
+
+
+def output_fields_for_steps(steps: Iterable[str]) -> tuple[str, ...]:
+    """Layout field names written by ``steps``, in :data:`LAYOUT_OUTPUT_FIELDS` order."""
+    wanted: set[str] = set()
+    for step in steps:
+        wanted.update(_STEP_OUTPUT_FIELDS.get(str(step).strip().casefold(), ()))
+    return tuple(name for name in LAYOUT_OUTPUT_FIELDS if name in wanted)
+
+
+def clean_layout_dirs(layout: Layout, *names: str) -> list[Path]:
+    """Remove selected layout output folders. ``names`` are Layout field names.
+
+    With no ``names``, every intermediate work folder and
+    ``InputData.MBOLPTargetPath`` is removed. Input (``kops``), config,
+    and the PowerPoint template are never removed.
+    """
+    fields: Iterable[str] = names or LAYOUT_OUTPUT_FIELDS
+    removed: list[Path] = []
+    for name in fields:
+        if name not in LAYOUT_OUTPUT_FIELDS:
+            raise ValueError(f"Cannot clean layout field {name!r}.")
+        path = getattr(layout, name)
+        if not isinstance(path, Path):
+            continue
+        _assert_safe_clean(path, layout)
+        if not path.exists():
+            continue
+        if path.is_dir():
+            shutil.rmtree(path)
+        else:
+            path.unlink()
+        removed.append(path)
+        logger.info("Cleaned %s.", path)
+    return removed
+
+
+def _assert_safe_clean(path: Path, layout: Layout) -> None:
+    resolved = path.resolve()
+    blocked: list[Path] = [layout.root, layout.config, layout.config.parent]
+    if layout.kops is not None:
+        blocked.append(layout.kops)
+    blocked.append(layout.pptx_template)
+    for item in blocked:
+        try:
+            item_resolved = item.resolve()
+        except OSError:
+            continue
+        try:
+            item_resolved.relative_to(resolved)
+        except ValueError:
+            continue
+        if item_resolved == resolved:
+            raise ValueError(f"Refusing to clean {path}.")
+        raise ValueError(f"Refusing to clean {path} (contains {item}).")
 
 
 def _mapping_child(source: Mapping[str, object], *keys: str) -> Mapping[str, object]:

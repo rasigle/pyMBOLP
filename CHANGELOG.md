@@ -9,6 +9,7 @@ All notable changes to the `pyMBOLP` project are recorded here.
 - Name process RobotTasks with `Settings.V5Actions.TaskName` (default `{TagGroupName}_{TechnologyCode}`). Placeholders: `{TagGroupName}`/`{TagGroup}`, `{TechnologyCode}`/`{TK}`, `{ProcessCode}`/`{Proc}`.
 - Optional step `v5-download-process` (build switch `V5DownloadProcess`) downloads each process RobotTask as OLP XML into its own folder under `DefaultFolders.V5ProcessActions` (default `work/07_V5ProcessActions`). Example: `07_download_v5_process_actions.py`.
 - Documentation has new summary slides for UserTech packages with and without process mapping. Non-process detail slides are grouped by package instead of XML file.
+- `Settings.Build.Clean` and CLI `--clean` / `--no-clean` remove work folders and `InputData.MBOLPTargetPath` before `build`. On `run`, `--clean` removes only the output folders of the named steps.
 
 ### Changed
 

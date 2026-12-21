@@ -13,7 +13,12 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from mbolp.config import Settings, load_settings
+from mbolp.config import (
+    Settings,
+    clean_layout_dirs,
+    load_settings,
+    output_fields_for_steps,
+)
 from mbolp.paths import Layout, default_layout
 from mbolp.report.document import document_xmls
 from mbolp.steps.convert import convert_usertech_to_ertc
@@ -43,6 +48,7 @@ class BuildResult:
     steps: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     details: dict[str, object] = field(default_factory=dict)
+    cleaned: list[Path] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
@@ -58,6 +64,7 @@ def run_steps(
     pptx_template: Path | str | None = None,
     skip_v5: bool = False,
     write_powerpoint: bool | None = None,
+    clean: bool | None = None,
 ) -> BuildResult:
     """Run named steps in order. Unknown names are errors.
 
@@ -66,7 +73,9 @@ def run_steps(
     ``InputData.MBOLPTargetPath``. Omitted
     ``existing_task``, ``pptx_template``, and ``write_powerpoint`` come
     from ``Settings.V5Actions``, ``Settings.Documentation``, and
-    ``Settings.DefaultFolders``.
+    ``Settings.DefaultFolders``. ``clean`` defaults to
+    ``Settings.Build.Clean`` and removes the output folders of the
+    named steps before they run.
     """
     workspace = layout or default_layout()
     settings = load_settings(workspace.config)
@@ -77,6 +86,8 @@ def run_steps(
         else write_powerpoint
     )
     result = BuildResult()
+    if _should_clean(clean, settings):
+        result.cleaned = clean_layout_dirs(workspace, *output_fields_for_steps(steps))
     for step in steps:
         name = step.strip().casefold()
         if name not in STEPS:
@@ -114,19 +125,34 @@ def build(
     pptx_template: Path | str | None = None,
     steps: Sequence[str] | None = None,
     write_powerpoint: bool | None = None,
+    clean: bool | None = None,
 ) -> BuildResult:
-    """Build from MasterConfig. V5 steps follow ``Settings.V5Actions`` unless overridden."""
+    """Build from MasterConfig. V5 steps follow ``Settings.V5Actions`` unless overridden.
+
+    ``clean`` defaults to ``Settings.Build.Clean``. When true, every
+    intermediate work folder and ``InputData.MBOLPTargetPath`` is removed
+    before the enabled steps run.
+    """
     workspace = layout or default_layout()
     settings = load_settings(workspace.config)
     chosen = _resolve_build_steps(settings, steps=steps, include_v5=include_v5)
-    return run_steps(
+    do_clean = _should_clean(clean, settings)
+    cleaned = clean_layout_dirs(workspace) if do_clean else []
+    result = run_steps(
         chosen,
         kops=kops,
         layout=workspace,
         existing_task=existing_task,
         pptx_template=pptx_template,
         write_powerpoint=write_powerpoint,
+        clean=False,
     )
+    result.cleaned = cleaned
+    return result
+
+
+def _should_clean(clean: bool | None, settings: Settings) -> bool:
+    return settings.build.clean if clean is None else clean
 
 
 def _resolve_build_steps(

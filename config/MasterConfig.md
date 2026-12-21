@@ -111,9 +111,12 @@ v5-download-process, docs.
 | `V5Process` | bool | `false` | Create V5 process actions from Technology XML |
 | `V5Nonprocess` | bool | `false` | Create V5 non-process actions from UserTech XML |
 | `V5DownloadProcess` | bool | `false` | Download created V5 process tasks as OLP XML, one folder per task |
+| `Clean` | bool | `false` | Remove work folders and `MBOLPTargetPath` before the build runs |
 
 CLI `--v5` turns V5 switches on. `--no-v5` turns them off.
+CLI `--clean` / `--no-clean` override `Clean`.
 `python -m mbolp run --steps` still takes a list of step names.
+On `run`, `--clean` removes only the output folders of the named steps.
 
 All switches false means the build runs nothing. `V5Actions.IncludeV5`
 turns V5 switches on only when `V5Process` / `V5Nonprocess` /

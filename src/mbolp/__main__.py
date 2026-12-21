@@ -58,6 +58,18 @@ def _add_existing_task(
     )
 
 
+def _add_clean(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--clean",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help=(
+            "Remove work and package output folders before running "
+            "(default: Settings.Build.Clean)."
+        ),
+    )
+
+
 def _add_template(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--template",
@@ -80,6 +92,11 @@ def _layout(args: argparse.Namespace) -> Layout:
 def _print_errors(errors: list[str]) -> None:
     for error in errors:
         print(error, file=sys.stderr)
+
+
+def _print_cleaned(cleaned: list[Path]) -> None:
+    if cleaned:
+        print("Cleaned: " + ", ".join(str(path) for path in cleaned))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -300,6 +317,7 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Write markdown only in the docs step.",
     )
+    _add_clean(build_parser)
     _add_template(build_parser)
 
     run_parser = sub.add_parser(
@@ -323,6 +341,7 @@ def main(argv: list[str] | None = None) -> int:
         choices=list(STEPS),
         help=f"One or more of: {', '.join(STEPS)}.",
     )
+    _add_clean(run_parser)
     _add_template(run_parser)
 
     args = parser.parse_args(argv)
@@ -448,7 +467,9 @@ def _dispatch(args: argparse.Namespace, layout: Layout) -> int:
             existing_task=args.existing_task,
             pptx_template=args.template,
             write_powerpoint=False if args.no_pptx else None,
+            clean=args.clean,
         )
+        _print_cleaned(built.cleaned)
         print("Ran: " + ", ".join(built.steps))
         _print_errors(built.errors)
         return 0 if built.ok else 2
@@ -459,7 +480,9 @@ def _dispatch(args: argparse.Namespace, layout: Layout) -> int:
             layout=layout,
             existing_task=args.existing_task,
             pptx_template=args.template,
+            clean=args.clean,
         )
+        _print_cleaned(ran.cleaned)
         print("Ran: " + ", ".join(ran.steps))
         _print_errors(ran.errors)
         return 0 if ran.ok else 2

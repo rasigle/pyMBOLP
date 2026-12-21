@@ -380,6 +380,7 @@ class TestMasterConfig:
         assert settings.build.v5_process is False
         assert settings.build.v5_nonprocess is False
         assert settings.build.v5_download_process is False
+        assert settings.build.clean is False
         assert settings.build.steps == ("extract", "convert", "source", "docs")
         assert settings.v5_actions.include_v5 is False
         assert settings.v5_actions.existing_task == "keep"
@@ -429,6 +430,16 @@ class TestMasterConfig:
         assert settings.v5_actions.include_v5 is True
         assert settings.v5_actions.existing_task == "delete-task"
         assert settings.documentation.write_powerpoint is False
+
+    def test_settings_read_clean_flag(self, tmp_path: Path) -> None:
+        config = tmp_path / "MasterConfig.json"
+        config.write_text(
+            json.dumps({"Settings": {"Build": {"Clean": True}}}),
+            encoding="utf-8",
+        )
+        settings = load_settings(config)
+        assert settings.build.clean is True
+        assert "clean" not in settings.build.steps
 
     def test_settings_read_task_name(self, tmp_path: Path) -> None:
         config = tmp_path / "MasterConfig.json"
