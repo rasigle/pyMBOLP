@@ -6,6 +6,8 @@ All notable changes to the `pyMBOLP` project are recorded here.
 
 ### Added
 
+- `InputData.MbolpVersion` (`4.2`) is the global MBOLP version. Omitted work folders are created under `MBOLP_V4.2/` instead of `work/`. `MBOLPTargetPath` and `DefaultFolders` paths may use `{MbolpVersion}` and `{MbolpFolder}`. `{MbolpVersion}` in Technology XML comments uses this value.
+- Optional `Settings.TechnologyConversion.Comment` writes an XML comment as the first child of `<Root>` in each generated `Technology#*.xml`. The template supports placeholders such as `{Date}`, `{DailyBundle}`, `{MbolpVersion}`, `{ToolName}`, `{ToolVersion}`, `{ProcessCode}`. Override values with `CommentValues` or `Comment.Values`. `{Date:%d.%m.%Y}` sets an inline date format (`CommentDateFormat` default `%Y.%m.%d`). Example: `<!-- 2026.12.17 / DailyBundle_2026.12.16 / MB_OLP V4.2 / MB_Tech_Tool_1.0.1 -->`.
 - Name process RobotTasks with `Settings.V5Actions.TaskName` (default `{TagGroupName}_{TechnologyCode}`). Placeholders: `{TagGroupName}`/`{TagGroup}`, `{TechnologyCode}`/`{TK}`, `{ProcessCode}`/`{Proc}`.
 - Optional step `v5-download-process` (build switch `V5DownloadProcess`) downloads each process RobotTask as OLP XML into its own folder under `DefaultFolders.V5ProcessActions` (default `work/07_V5ProcessActions`). Example: `07_download_v5_process_actions.py`.
 - Documentation has new summary slides for UserTech packages with and without process mapping. Non-process detail slides are grouped by package instead of XML file.

@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
 MASTER_CONFIG_NAME = "MasterConfig.json"
 PPTX_TEMPLATE_NAME = "MBOLP.potx"
+MBOLP_WORK_PREFIX = "MBOLP_V"
 
 KOPS_REQUIRED_MESSAGE = (
     "KOP folder is required. Set InputData.KUKAUserTechKopPackagesRootPath "
@@ -24,17 +26,25 @@ _SETTINGS_CHILDREN = (
     "Documentation",
 )
 
+_WORK_FOLDER_RELATIVE = {
+    "usertechs": "01_UserTechs",
+    "sorted_usertechs": "02_SortedUserTechs",
+    "ertc": "03_TechnologyXML",
+    "sorted_ertc": "04_SortedTechnologyXML",
+    "docs": "05_docs",
+    "source": "06_Source",
+    "xml_delivery": "xml",
+    "v5_process_actions": "07_V5ProcessActions",
+}
+UNVERSIONED_WORK_ROOT = "work"
 DEFAULT_FOLDERS = {
-    "usertechs": "work/01_UserTechs",
-    "sorted_usertechs": "work/02_SortedUserTechs",
-    "ertc": "work/03_TechnologyXML",
-    "sorted_ertc": "work/04_SortedTechnologyXML",
-    "docs": "work/05_docs",
-    "source": "work/06_Source",
-    "xml_delivery": "work/xml",
-    "v5_process_actions": "work/07_V5ProcessActions",
+    **{
+        field: f"{UNVERSIONED_WORK_ROOT}/{relative}"
+        for field, relative in _WORK_FOLDER_RELATIVE.items()
+    },
     "pptx_template": f"config/{PPTX_TEMPLATE_NAME}",
 }
+_FOLDER_PLACEHOLDER = re.compile(r"\{([^{}]+)\}")
 
 _FOLDER_JSON_KEYS = {
     "usertechs": ("UserTechs", "usertechs"),
@@ -61,6 +71,12 @@ _KOPS_JSON_KEYS = (
     "kops",
 )
 _SOURCE_JSON_KEYS = ("MBOLPTargetPath", "MbolpTargetPath", "Source", "source")
+_VERSION_JSON_KEYS = (
+    "MbolpVersion",
+    "MBOLPVersion",
+    "MB_OLP_Version",
+    "MbolpVer",
+)
 
 
 def repo_root() -> Path:
@@ -80,11 +96,14 @@ class Layout:
     """Folders used by the default MBOLP steps.
 
     ``kops`` is the required extract input
-    (``InputData.KUKAUserTechKopPackagesRootPath``). ``source`` is the
+    (``InputData.KUKAUserTechKopPackagesRootPath``). ``mbolp_version`` is
+    ``InputData.MbolpVersion``. When that is set, omitted work folders land
+    under ``MBOLP_V{version}/`` instead of ``work/``. ``source`` is the
     assembled MBOLP package (``InputData.MBOLPTargetPath``, default
-    ``work/06_Source``). Intermediate work folders come from
-    ``Settings.DefaultFolders``. The PowerPoint template comes from
-    ``Settings.Documentation.PptxTemplate``. Numbered ``work/`` defaults:
+    ``work/06_Source`` or ``MBOLP_V{version}/06_Source``). Intermediate work
+    folders come from ``Settings.DefaultFolders``. Folder strings may use
+    ``{MbolpVersion}`` and ``{MbolpFolder}``. The PowerPoint template comes
+    from ``Settings.Documentation.PptxTemplate``. Numbered defaults:
 
     * ``01_UserTechs``: versioned KOP extract
     * ``02_SortedUserTechs``: flat Kuka / MB / NoProcCode / NoDelivery
@@ -98,6 +117,7 @@ class Layout:
     root: Path
     config: Path
     kops: Path | None
+    mbolp_version: str | None
     usertechs: Path
     sorted_usertechs: Path
     ertc: Path
@@ -107,6 +127,13 @@ class Layout:
     xml_delivery: Path
     v5_process_actions: Path
     pptx_template: Path
+
+    @property
+    def mbolp_folder(self) -> str | None:
+        """Work-folder parent name, ``MBOLP_V{version}``, when a version is set."""
+        if not self.mbolp_version:
+            return None
+        return mbolp_work_folder(self.mbolp_version)
 
     @classmethod
     def from_root(
@@ -137,24 +164,34 @@ class Layout:
         )
         docs_section = settings_section(raw, "Documentation")
         inputs = input_data_section(raw)
+        version = _resolve_mbolp_version(raw, inputs)
+        defaults = default_folders(version)
         folders = {
             field: _resolve_folder(
-                base, _first_key(folders_section, *_FOLDER_JSON_KEYS[field]), default
+                base,
+                _expand_folder_value(
+                    _first_key(folders_section, *_FOLDER_JSON_KEYS[field]),
+                    version,
+                ),
+                default,
             )
-            for field, default in DEFAULT_FOLDERS.items()
+            for field, default in defaults.items()
             if field not in {"pptx_template", "source"}
         }
         pptx_value = _first_key(docs_section, "PptxTemplate", "pptx_template")
         if pptx_value is None:
             pptx_value = _first_key(folders_section, "PptxTemplate", "pptx_template")
         folders["pptx_template"] = _resolve_folder(
-            base, pptx_value, DEFAULT_FOLDERS["pptx_template"]
+            base,
+            _expand_folder_value(pptx_value, version),
+            defaults["pptx_template"],
         )
-        folders["source"] = _resolve_source(base, inputs, folders_section)
+        folders["source"] = _resolve_source(base, inputs, folders_section, version)
         return cls(
             root=base,
             config=config_path,
             kops=_resolve_kops(base, raw, inputs, folders_section),
+            mbolp_version=version,
             **folders,
         )
 
@@ -162,6 +199,59 @@ class Layout:
 def default_layout() -> Layout:
     """Layout for the current working directory and the default MasterConfig."""
     return Layout.from_root()
+
+
+def default_folders(version: str | None = None) -> dict[str, str]:
+    """Return relative work-folder defaults, versioned when ``version`` is set."""
+    root = mbolp_work_folder(version) if version else UNVERSIONED_WORK_ROOT
+    folders = {
+        field: f"{root}/{relative}" for field, relative in _WORK_FOLDER_RELATIVE.items()
+    }
+    folders["pptx_template"] = f"config/{PPTX_TEMPLATE_NAME}"
+    return folders
+
+
+def mbolp_work_folder(version: str) -> str:
+    """Parent folder for versioned output, ``MBOLP_V4.2`` for version ``4.2``."""
+    return f"{MBOLP_WORK_PREFIX}{version}"
+
+
+def normalize_mbolp_version(value: object) -> str | None:
+    """Return a canonical MBOLP version (``4.2``), or ``None`` when empty."""
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, float):
+        text = format(value, "g")
+    elif isinstance(value, int):
+        text = str(value)
+    else:
+        text = str(value).strip()
+    if not text:
+        return None
+    if len(text) >= 2 and text[0] in {"V", "v"} and text[1].isdigit():
+        text = text[1:]
+    return text or None
+
+
+def expand_folder_placeholders(text: str, version: str | None) -> str:
+    """Replace ``{MbolpVersion}`` / ``{MbolpFolder}`` in a folder string."""
+    if not version or "{" not in text:
+        return text
+    folder = mbolp_work_folder(version)
+    values = {
+        "mbolpversion": version or "",
+        "mbolpfolder": folder,
+        "mbolproot": folder,
+        "packageversion": version or "",
+    }
+
+    def _replace(match: re.Match[str]) -> str:
+        key = match.group(1).strip().casefold().replace("_", "").replace("-", "")
+        if key in values:
+            return values[key]
+        return match.group(0)
+
+    return _FOLDER_PLACEHOLDER.sub(_replace, text)
 
 
 def _default_config_path(base: Path, *, root_given: bool) -> Path:
@@ -252,13 +342,37 @@ def _resolve_kops(
     return _optional_folder(root, value)
 
 
+def _resolve_mbolp_version(
+    raw: Mapping[str, object], inputs: Mapping[str, object]
+) -> str | None:
+    settings = settings_root(raw)
+    for source in (inputs, settings, raw):
+        value = _first_nonempty(source, *_VERSION_JSON_KEYS)
+        if value is not None:
+            return normalize_mbolp_version(value)
+    return None
+
+
 def _resolve_source(
-    root: Path, inputs: Mapping[str, object], folders: Mapping[str, object]
+    root: Path,
+    inputs: Mapping[str, object],
+    folders: Mapping[str, object],
+    version: str | None,
 ) -> Path:
     value = _first_nonempty(inputs, *_SOURCE_JSON_KEYS)
     if value is None:
         value = _first_key(folders, *_SOURCE_JSON_KEYS)
-    return _resolve_folder(root, value, DEFAULT_FOLDERS["source"])
+    return _resolve_folder(
+        root,
+        _expand_folder_value(value, version),
+        default_folders(version)["source"],
+    )
+
+
+def _expand_folder_value(value: object, version: str | None) -> object:
+    if not isinstance(value, str):
+        return value
+    return expand_folder_placeholders(value, version)
 
 
 def _first_key(source: Mapping[str, object], *keys: str) -> object:

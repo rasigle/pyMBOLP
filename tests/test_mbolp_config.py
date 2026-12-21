@@ -236,6 +236,54 @@ class TestPaths:
         layout = Layout.from_root(tmp_path)
         assert layout.source == tmp_path / "legacy" / "source"
 
+    def test_layout_mbolp_version_versions_output_folders(self, tmp_path: Path) -> None:
+        config_dir = tmp_path / "config"
+        config_dir.mkdir()
+        (config_dir / "MasterConfig.json").write_text(
+            json.dumps({"InputData": {"MbolpVersion": "4.2"}}),
+            encoding="utf-8",
+        )
+        layout = Layout.from_root(tmp_path)
+        root = tmp_path / "MBOLP_V4.2"
+        assert layout.mbolp_version == "4.2"
+        assert layout.mbolp_folder == "MBOLP_V4.2"
+        assert layout.usertechs == root / "01_UserTechs"
+        assert layout.sorted_usertechs == root / "02_SortedUserTechs"
+        assert layout.ertc == root / "03_TechnologyXML"
+        assert layout.sorted_ertc == root / "04_SortedTechnologyXML"
+        assert layout.docs == root / "05_docs"
+        assert layout.source == root / "06_Source"
+        assert layout.xml_delivery == root / "xml"
+        assert layout.v5_process_actions == root / "07_V5ProcessActions"
+        assert layout.pptx_template == tmp_path / "config" / "MBOLP.potx"
+
+    def test_layout_mbolp_version_expands_folder_placeholders(
+        self, tmp_path: Path
+    ) -> None:
+        config_dir = tmp_path / "config"
+        config_dir.mkdir()
+        (config_dir / "MasterConfig.json").write_text(
+            json.dumps(
+                {
+                    "InputData": {
+                        "MbolpVersion": "V4.2",
+                        "MBOLPTargetPath": "{MbolpFolder}/final_package",
+                    },
+                    "Settings": {
+                        "DefaultFolders": {
+                            "UserTechs": "out/{MbolpVersion}/usertech",
+                        }
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        layout = Layout.from_root(tmp_path)
+        assert layout.mbolp_version == "4.2"
+        assert layout.usertechs == tmp_path / "out" / "4.2" / "usertech"
+        assert layout.source == tmp_path / "MBOLP_V4.2" / "final_package"
+        assert layout.ertc == tmp_path / "MBOLP_V4.2" / "03_TechnologyXML"
+
     def test_require_kops_uses_layout_then_argument(self, tmp_path: Path) -> None:
         layout = Layout.from_root(tmp_path)
         override = tmp_path / "cli-kops"
@@ -307,6 +355,15 @@ class TestMasterConfig:
         assert settings.default_icon == "I_GbfPCA_ADH"
         assert settings.default_udf_type == "DCMWld_CAR_Point"
         assert settings.cgr_folder is None
+        assert settings.comment == (
+            "{Package} / {DailyBundle} / MB_OLP V{MbolpVersion} / "
+            "{ToolName} V{ToolVersion}"
+        )
+        assert settings.comment_date_format == "%Y.%m.%d"
+        assert settings.comment_values == {
+            "ToolName": "MBTechTool",
+            "ToolVersion": "1.0.2",
+        }
 
     def test_conversion_settings_read_section(self, tmp_path: Path) -> None:
         config = tmp_path / "MasterConfig.json"
@@ -412,6 +469,69 @@ class TestMasterConfig:
             encoding="utf-8",
         )
         assert load_conversion_settings(config).cgr_folder == "fastener"
+
+    def test_conversion_settings_read_comment_template(self, tmp_path: Path) -> None:
+        config = tmp_path / "MasterConfig.json"
+        config.write_text(
+            json.dumps(
+                {
+                    "Settings": {
+                        "TechnologyConversion": {
+                            "Comment": "{Date} / {DailyBundle}",
+                            "CommentDateFormat": "%d.%m.%Y",
+                            "CommentValues": {"DailyBundle": "DailyBundle_2026.12.16"},
+                        }
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        settings = load_conversion_settings(config)
+        assert settings.comment == "{Date} / {DailyBundle}"
+        assert settings.comment_date_format == "%d.%m.%Y"
+        assert settings.comment_values == {"DailyBundle": "DailyBundle_2026.12.16"}
+
+    def test_conversion_settings_read_comment_object(self, tmp_path: Path) -> None:
+        config = tmp_path / "MasterConfig.json"
+        config.write_text(
+            json.dumps(
+                {
+                    "Settings": {
+                        "TechnologyConversion": {
+                            "Comment": {
+                                "Template": "{Date} / {ToolVersion}",
+                                "DateFormat": "%Y%m%d",
+                                "Values": {"ToolVersion": "1.0.1"},
+                            }
+                        }
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        settings = load_conversion_settings(config)
+        assert settings.comment == "{Date} / {ToolVersion}"
+        assert settings.comment_date_format == "%Y%m%d"
+        assert settings.comment_values == {"ToolVersion": "1.0.1"}
+
+    def test_conversion_settings_disabled_comment(self, tmp_path: Path) -> None:
+        config = tmp_path / "MasterConfig.json"
+        config.write_text(
+            json.dumps(
+                {
+                    "Settings": {
+                        "TechnologyConversion": {
+                            "Comment": {
+                                "Enabled": False,
+                                "Template": "{Date}",
+                            }
+                        }
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        assert load_conversion_settings(config).comment is None
 
     def test_settings_load_from_master_config(self) -> None:
         settings = load_settings()

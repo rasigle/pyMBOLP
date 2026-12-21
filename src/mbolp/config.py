@@ -34,6 +34,7 @@ from pymercedes.mb_olp.sorting import load_sort_rules as load_usertech_sort_rule
 
 from mbolp.paths import Layout, default_layout, read_config_dict, settings_section
 
+DEFAULT_TECHNOLOGY_COMMENT_DATE_FORMAT = "%Y.%m.%d"
 _BUILD_STEP_ORDER = (
     "extract",
     "convert",
@@ -114,6 +115,11 @@ class ConversionSettings:
     omitted / ``package`` keeps the versioned package folder, ``sorted`` uses
     the ``Kuka`` / ``MB`` sort buckets, a string is a global prefix, and an
     object maps those buckets to prefixes.
+    ``comment`` is the XML comment written as the first child of ``<Root>``.
+    Placeholders such as ``{Date}`` and ``{DailyBundle}`` are filled at
+    convert time. Omit or leave empty to write no comment.
+    ``comment_date_format`` is strftime for ``{Date}`` (default ``%Y.%m.%d``).
+    ``comment_values`` overlays extra placeholder names.
     """
 
     require_process_code: bool = True
@@ -122,6 +128,9 @@ class ConversionSettings:
     default_point_gap: str = DEFAULT_POINT_GAP
     default_icon: str | None = DEFAULT_ICON
     default_udf_type: str = DEFAULT_UDF_TYPE
+    comment: str | None = None
+    comment_date_format: str = DEFAULT_TECHNOLOGY_COMMENT_DATE_FORMAT
+    comment_values: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -263,6 +272,7 @@ def load_settings(path: Path | str | None = None) -> Settings:
             _first_mapping_value(conversion, "DefaultPointGap", "default_point_gap"),
             defaults.technology_conversion.default_point_gap,
         )
+    comment, comment_date_format, comment_values = _parse_comment(conversion)
     return Settings(
         kop_extraction=KopExtractionSettings(
             include_user_xml_without_inline_commands=_as_bool(include_xml, False),
@@ -294,6 +304,9 @@ def load_settings(path: Path | str | None = None) -> Settings:
                 else defaults.technology_conversion.default_icon
             ),
             default_udf_type=udf,
+            comment=comment,
+            comment_date_format=comment_date_format,
+            comment_values=comment_values,
         ),
         build=_parse_build_settings(build, include_v5=_as_bool(include_v5, False)),
         v5_actions=V5ActionSettings(
@@ -513,6 +526,63 @@ def _assert_safe_clean(path: Path, layout: Layout) -> None:
         if item_resolved == resolved:
             raise ValueError(f"Refusing to clean {path}.")
         raise ValueError(f"Refusing to clean {path} (contains {item}).")
+
+
+def _parse_comment(
+    conversion: Mapping[str, object],
+) -> tuple[str | None, str, dict[str, str]]:
+    """Return ``(template, date_format, values)`` from TechnologyConversion."""
+    raw = _first_mapping_value(
+        conversion, "Comment", "RootComment", "comment", "root_comment"
+    )
+    date_format = DEFAULT_TECHNOLOGY_COMMENT_DATE_FORMAT
+    values: dict[str, str] = {}
+    template: str | None = None
+    if isinstance(raw, Mapping):
+        if not _as_bool(
+            _first_mapping_value(raw, "Enabled", "Enable", "enabled"), True
+        ):
+            template = None
+        else:
+            template = _optional_str(
+                _first_mapping_value(
+                    raw, "Template", "Text", "Value", "Comment", "template"
+                )
+            )
+        nested_format = _optional_str(
+            _first_mapping_value(raw, "DateFormat", "date_format")
+        )
+        if nested_format is not None:
+            date_format = nested_format
+        nested_values = _first_mapping_value(
+            raw, "Values", "Placeholders", "values", "placeholders"
+        )
+        values.update(_string_map(nested_values))
+    elif raw is False:
+        template = None
+    else:
+        template = _optional_str(raw)
+    extra_format = _optional_str(
+        _first_mapping_value(conversion, "CommentDateFormat", "comment_date_format")
+    )
+    if extra_format is not None:
+        date_format = extra_format
+    values.update(
+        _string_map(_first_mapping_value(conversion, "CommentValues", "comment_values"))
+    )
+    return template, date_format, values
+
+
+def _string_map(value: object) -> dict[str, str]:
+    if not isinstance(value, Mapping):
+        return {}
+    items: dict[str, str] = {}
+    for key, item in value.items():
+        name = str(key).strip()
+        text = _optional_str(item, "")
+        if name and text is not None:
+            items[name] = text
+    return items
 
 
 def _parse_kfdx_folder(value: object) -> KfdxFolderSpec:

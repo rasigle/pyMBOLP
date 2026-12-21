@@ -1,7 +1,8 @@
 {
     "InputData": {
+        "MbolpVersion": "4.2",
         "KUKAUserTechKopPackagesRootPath": "D:\\Work\\03_Technologie\\Mercedes DailyBundle\\20261216",
-        "MBOLPTargetPath": "MBOLP_V4.2\\final_package"
+        "MBOLPTargetPath": "MBOLP_V{MbolpVersion}/final_package"
     },
     "Settings": {
         "KopExtraction": {
@@ -20,16 +21,21 @@
             },
             "Curve": {
                 "PointGap": "10"
+            },
+            "Comment": "{Package} / {DailyBundle} / MB_OLP V{MbolpVersion} / {ToolName} V{ToolVersion}",
+            "CommentValues": {
+                "ToolName": "MBTechTool",
+                "ToolVersion": "1.0.2"
             }
         },
         "DefaultFolders": {
-            "UserTechs": "MBOLP_V4.2/01_UserTechs",
-            "SortedUserTechs": "MBOLP_V4.2/02_SortedUserTechs",
-            "TechnologyXML": "MBOLP_V4.2/03_TechnologyXML",
-            "SortedTechnologyXML": "MBOLP_V4.2/04_SortedTechnologyXML",
-            "Docs": "MBOLP_V4.2/05_docs",
-            "XmlDelivery": "MBOLP_V4.2/xml",
-            "V5ProcessActions": "MBOLP_V4.2/07_V5ProcessActions"
+            "UserTechs": "{MbolpFolder}/01_UserTechs",
+            "SortedUserTechs": "{MbolpFolder}/02_SortedUserTechs",
+            "TechnologyXML": "{MbolpFolder}/03_TechnologyXML",
+            "SortedTechnologyXML": "{MbolpFolder}/04_SortedTechnologyXML",
+            "Docs": "{MbolpFolder}/05_docs",
+            "XmlDelivery": "{MbolpFolder}/xml",
+            "V5ProcessActions": "{MbolpFolder}/07_V5ProcessActions"
         },
         "Build": {
             "Extract": true,

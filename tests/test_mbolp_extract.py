@@ -1,16 +1,26 @@
 from __future__ import annotations
 
 import json
+import re
 import zipfile
+from dataclasses import replace
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
+from mbolp.config import ConversionSettings
 from mbolp.paths import Layout
-from mbolp.steps.convert import convert_usertech_to_ertc, flatten_technology_xmls
+from mbolp.steps.convert import (
+    convert_usertech_to_ertc,
+    flatten_technology_xmls,
+    format_technology_comment,
+    insert_root_comment,
+)
 from mbolp.steps.extract import extract_usertech, sort_usertechs
+from mbolp.version import __version__
 
 SAMPLE_XML = """\
 <?xml version="1.0" encoding="utf-8"?>
@@ -519,3 +529,125 @@ class TestConvertUsertech:
         assert count == 1
         assert (dest / "Technology#K410.xml").is_file()
         assert list(dest.rglob("*.xml")) == [dest / "Technology#K410.xml"]
+
+    def test_writes_root_comment_from_template(self, tmp_path: Path) -> None:
+        pkg = tmp_path / "UserTechs" / "KSS9-MercedesPackages" / "MB_Clinching_9.0.3.92"
+        pkg.mkdir(parents=True)
+        (pkg / "MB_ClinchingStatement.xml").write_text(SAMPLE_XML, encoding="utf-8")
+        kops = tmp_path / "DailyBundle" / "20261216"
+        kops.mkdir(parents=True)
+        config = tmp_path / "MasterConfig.json"
+        config.write_text(
+            json.dumps(
+                {
+                    "InputData": {
+                        "MbolpVersion": "4.2",
+                        "KUKAUserTechKopPackagesRootPath": str(kops),
+                        "MBOLPTargetPath": "MBOLP_V{MbolpVersion}/final_package",
+                    },
+                    "Settings": {
+                        "TechnologyConversion": {
+                            "Comment": (
+                                "{Date} / {DailyBundle} / MB_OLP V{MbolpVersion} "
+                                "/ {ToolName}_{ToolVersion}"
+                            ),
+                            "CommentValues": {"ToolVersion": "1.0.1"},
+                        }
+                    },
+                    "UserTechs": {
+                        "MB_Clinching": {"ProcessCodes": ["C110"]},
+                    },
+                    "Processes": {
+                        "C110": {
+                            "TechnologyCode": "CL",
+                            "ProcessType": "Point",
+                            "TagGroup": "Clinching",
+                        }
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        layout = Layout.from_root(tmp_path, config=config)
+        result = convert_usertech_to_ertc(
+            tmp_path / "UserTechs",
+            tmp_path / "out",
+            config=config,
+            layout=layout,
+        )
+        assert result.ok
+        xml = (
+            tmp_path
+            / "out"
+            / "KSS9-MercedesPackages"
+            / "MB_Clinching_9.0.3.92"
+            / "Technology#C110.xml"
+        )
+        text = xml.read_text(encoding="utf-8")
+        assert (
+            text.index("<Root>")
+            < text.index("<!--")
+            < text.index("<TagGroupTechnolegies>")
+        )
+        stamp = (
+            r"<!-- \d{4}\.\d{2}\.\d{2} / DailyBundle_2026\.12\.16 / "
+            r"MB_OLP V4\.2 / MB_Tech_Tool_1\.0\.1 -->"
+        )
+        assert re.search(stamp, text)
+        sorted_xml = tmp_path / "SortedTechnologyXML" / "Technology#C110.xml"
+        assert re.search(stamp, sorted_xml.read_text(encoding="utf-8"))
+
+
+class TestTechnologyComment:
+    def test_format_fills_built_in_and_custom_placeholders(
+        self, tmp_path: Path
+    ) -> None:
+        kops = tmp_path / "Mercedes DailyBundle" / "20261216"
+        kops.mkdir(parents=True)
+        layout = replace(
+            Layout.from_root(tmp_path),
+            kops=kops,
+            mbolp_version="4.2",
+            source=tmp_path / "MBOLP_V4.2" / "final_package",
+        )
+        settings = ConversionSettings(
+            comment_values={"ToolVersion": "1.0.1", "Stamp": "custom"}
+        )
+        text = format_technology_comment(
+            "{Date} / {DailyBundle} / MB_OLP V{MbolpVersion} / "
+            "{ToolName}_{ToolVersion} / {Stamp} / {Proc}",
+            settings=settings,
+            layout=layout,
+            path=tmp_path / "Technology#C110.xml",
+            now=datetime(2026, 12, 17, 8, 30),
+        )
+        assert text == (
+            "2026.12.17 / DailyBundle_2026.12.16 / MB_OLP V4.2 / "
+            "MB_Tech_Tool_1.0.1 / custom / C110"
+        )
+
+    def test_format_inline_date_and_unknown_placeholder(self) -> None:
+        text = format_technology_comment(
+            "{Date:%d.%m.%Y} / {Missing}",
+            now=datetime(2026, 12, 17),
+        )
+        assert text == "17.12.2026 / {Missing}"
+
+    def test_format_default_tool_version_is_package_version(self) -> None:
+        text = format_technology_comment(
+            "{ToolName}_{Version}",
+            now=datetime(2026, 12, 17),
+        )
+        assert text == f"MB_Tech_Tool_{__version__}"
+
+    def test_insert_root_comment_replaces_existing(self) -> None:
+        xml = "<?xml version='1.0'?>\n<Root>\n\t<!-- old -->\n\t<Child/>\n</Root>\n"
+        updated = insert_root_comment(xml, "2026.12.17 / DailyBundle_2026.12.16")
+        assert updated.count("<!--") == 1
+        assert "<!-- 2026.12.17 / DailyBundle_2026.12.16 -->" in updated
+        assert "old" not in updated
+
+    def test_insert_root_comment_strips_double_hyphen(self) -> None:
+        xml = "<Root>\n\t<Child/>\n</Root>\n"
+        updated = insert_root_comment(xml, "a -- b --> c")
+        assert "<!-- a - b -> c -->" in updated

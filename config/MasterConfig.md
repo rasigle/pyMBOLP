@@ -25,13 +25,19 @@ to XML attribute strings when writing ERTC. Process codes stay strings (`"212"`,
 
 | Key | Type | Required | Role |
 | --- | --- | --- | --- |
+| `MbolpVersion` | string | no | Global MBOLP version (`4.2`). Sets the work-folder parent to `MBOLP_V4.2` and fills `{MbolpVersion}` / `{MbolpFolder}`. |
 | `KUKAUserTechKopPackagesRootPath` | string | to run extract | DailyBundle / `.kop` input. Empty until set. CLI `--kops` overrides. |
-| `MBOLPTargetPath` | string | no | Assembled package root. Default `work/06_Source`. |
+| `MBOLPTargetPath` | string | no | Assembled package root. Default `work/06_Source`, or `MBOLP_V{version}/06_Source` when `MbolpVersion` is set. |
 
 Relative paths join the current working directory (where the tool is started).
-`--root` overrides that base. Absolute paths are used as written. The assemble
-step (`Settings.Build.Source`) writes `xml/` and `Config-Files/` as siblings
-under this path. See [Assembled package](#assembled-package).
+`--root` overrides that base. Absolute paths are used as written. Folder
+strings may use `{MbolpVersion}` (`4.2`) and `{MbolpFolder}` (`MBOLP_V4.2`).
+The assemble step (`Settings.Build.Source`) writes `xml/` and `Config-Files/`
+as siblings under this path. See [Assembled package](#assembled-package).
+
+A leading `V` on `MbolpVersion` is stripped (`V4.2` → `4.2`). Also accepted
+on `Settings` or at the top level. Omit `DefaultFolders` to create the
+numbered work folders under `MBOLP_V{version}/`.
 
 ## Settings
 
@@ -42,7 +48,7 @@ the defaults below.
 | --- | --- | --- | --- |
 | `KopExtraction` | object | see child | Extract knobs |
 | `TechnologyConversion` | object | see child | Convert knobs |
-| `DefaultFolders` | object | `work/01_…` … `work/05_…`, `work/xml` | Intermediate work folders |
+| `DefaultFolders` | object | `work/01_…` or `MBOLP_V{version}/01_…` | Intermediate work folders |
 | `Build` | object | see child | Boolean switches for each pipeline step |
 | `V5Actions` | object | see child | Optional DELMIA steps |
 | `Documentation` | object | see child | Docs step |
@@ -63,6 +69,51 @@ the defaults below.
 | `DefaultIcon` | string | `I_GbfPCA_ADH` | Default ActionCommand icon |
 | `Point` | object | see child | Point-process defaults |
 | `Curve` | object | see child | Curve-process defaults |
+| `Comment` | string or object | unset (no comment) | XML comment written as the first child of `<Root>` |
+| `CommentValues` | object | `{}` | Extra placeholder names, or overrides for built-in names |
+| `CommentDateFormat` | string | `%Y.%m.%d` | strftime used by `{Date}` / `{Today}` |
+
+`Comment` is omitted, empty, or `false` when no comment should be written. A
+string is the comment template. Use an object only when extra keys are needed:
+
+```json
+"Comment": "{Date} / {DailyBundle} / MB_OLP {MbolpVersion} / {ToolName}_{ToolVersion}"
+```
+
+```json
+"Comment": {
+  "Template": "{Date} / {DailyBundle} / MB_OLP {MbolpVersion} / {ToolName}_{ToolVersion}",
+  "DateFormat": "%Y.%m.%d",
+  "Values": { "ToolVersion": "1.0.1" }
+}
+```
+
+Placeholders (case-insensitive). `{Date:%d.%m.%Y}` uses an inline strftime
+format. Unknown names stay as `{Name}`. XML `--` in the filled text is
+collapsed so the comment stays well-formed.
+
+| Placeholder | Source |
+| --- | --- |
+| `{Date}` / `{Today}` | Convert date (`CommentDateFormat`, default `%Y.%m.%d`) |
+| `{DateTime}` | Convert date and time |
+| `{Year}` `{Month}` `{Day}` | Date parts |
+| `{KopFolder}` / `{Kops}` | Last folder of `InputData.KUKAUserTechKopPackagesRootPath` |
+| `{DailyBundle}` | That folder, or `DailyBundle_YYYY.MM.DD` when the name is `YYYYMMDD` |
+| `{KopParent}` | Parent folder of the KOP root |
+| `{KopPath}` | Full KOP root path |
+| `{TargetFolder}` | Last folder of `InputData.MBOLPTargetPath` |
+| `{MbolpFolder}` / `{TargetParent}` | `InputData.MbolpVersion` folder (`MBOLP_V4.2`), else parent of `MBOLPTargetPath` |
+| `{MbolpVersion}` | `InputData.MbolpVersion` (`4.2`), else inferred from `MBOLP_V4.2` |
+| `{Version}` / `{ToolVersion}` | pyMBOLP package version |
+| `{ToolName}` | `MB_Tech_Tool` |
+| `{ProcessCode}` / `{Proc}` | Process code of the written file |
+| `{TechnologyCode}` / `{TK}` | Technology code from `Processes` |
+| `{TagGroupName}` / `{TagGroup}` | Tag-group display name |
+| `{FileName}` | `Technology#{code}.xml` |
+| `{Package}` | Source UserTech package folder |
+
+`CommentValues` (or `Comment.Values`) overlay those names. Example filled
+comment: `<!-- 2026.12.17 / DailyBundle_2026.12.16 / MB_OLP V4.2 / MB_Tech_Tool_1.0.1 -->`.
 
 `KfdxFolder` is the first segment of `kfdxFile` (`MB\MB_BlindRivetWeberStatements.xml`).
 The XML file name is always the UserTech file name.
@@ -90,7 +141,10 @@ The XML file name is always the UserTech file name.
 
 Relative paths join the current working directory (where the tool is started).
 `--root` overrides that base. Absolute paths are used as written. Missing keys
-keep the built-in defaults (also relative to that base).
+keep the built-in defaults (also relative to that base). When
+`InputData.MbolpVersion` is set, those defaults use `MBOLP_V{version}/`
+instead of `work/`. Path strings may include `{MbolpVersion}` and
+`{MbolpFolder}`.
 
 | Key | Type | Default | Role |
 | --- | --- | --- | --- |
@@ -104,7 +158,8 @@ keep the built-in defaults (also relative to that base).
 
 `MBOLPTargetPath` is the assembled package. It is not a DefaultFolders key.
 `XmlDelivery` (`work/xml`) is an intermediate work folder. It is not the
-package `xml/` directory.
+package `xml/` directory. The PowerPoint template stays under `config/`
+when the work root is versioned.
 
 ### Settings.Build
 

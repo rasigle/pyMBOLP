@@ -35,10 +35,13 @@ template. `examples/json/` is the same scripts with
 `Layout.from_root(config=config/MasterConfig.json)`.
 
 `InputData` sits next to `Settings`. `KUKAUserTechKopPackagesRootPath` is
-the required DailyBundle input. `MBOLPTargetPath` is the assembled MBOLP
-package (the assemble step, default `work/06_Source`). `Settings.DefaultFolders`
-holds intermediate work folders. Generated XML stays under `work/` and is
-not committed.
+the required DailyBundle input. `MbolpVersion` is the global package version
+(`4.2`). When it is set, omitted work folders are created under
+`MBOLP_V4.2/` instead of `work/`. Folder paths may use `{MbolpVersion}` and
+`{MbolpFolder}`. `MBOLPTargetPath` is the assembled MBOLP package (the
+assemble step, default `work/06_Source` or `MBOLP_V{version}/06_Source`).
+`Settings.DefaultFolders` holds intermediate work folders. Generated XML
+is not committed.
 
 `config/MasterConfig.json` layout is in `config/MasterConfig.md`.
 `Settings` is optional; omitted keys use defaults (`KopExtraction`,
@@ -89,8 +92,9 @@ flags override JSON when you pass them.
 
 ```json
 "InputData": {
+  "MbolpVersion": "4.2",
   "KUKAUserTechKopPackagesRootPath": "D:\\path\\to\\DailyBundle",
-  "MBOLPTargetPath": "work/06_Source"
+  "MBOLPTargetPath": "MBOLP_V{MbolpVersion}/final_package"
 },
 "Settings": {
   "KopExtraction": {
@@ -102,15 +106,16 @@ flags override JSON when you pass them.
     "CGRFolder": "",
     "DefaultIcon": "I_GbfPCA_ADH",
     "Point": { "UdfType": "DCMWld_CAR_Point" },
-    "Curve": { "PointGap": "10" }
+    "Curve": { "PointGap": "10" },
+    "Comment": "{Date} / {DailyBundle} / MB_OLP {MbolpVersion} / {ToolName}_{ToolVersion}"
   },
   "DefaultFolders": {
-    "UserTechs": "work/01_UserTechs",
-    "SortedUserTechs": "work/02_SortedUserTechs",
-    "TechnologyXML": "work/03_TechnologyXML",
-    "SortedTechnologyXML": "work/04_SortedTechnologyXML",
-    "Docs": "work/05_docs",
-    "V5ProcessActions": "work/07_V5ProcessActions"
+    "UserTechs": "{MbolpFolder}/01_UserTechs",
+    "SortedUserTechs": "{MbolpFolder}/02_SortedUserTechs",
+    "TechnologyXML": "{MbolpFolder}/03_TechnologyXML",
+    "SortedTechnologyXML": "{MbolpFolder}/04_SortedTechnologyXML",
+    "Docs": "{MbolpFolder}/05_docs",
+    "V5ProcessActions": "{MbolpFolder}/07_V5ProcessActions"
   },
   "Build": {
     "Extract": true,
@@ -181,12 +186,14 @@ Without it, the docs step still writes `work/05_docs/xml_index.md`.
 
 | Folder | Step | Content |
 | --- | --- | --- |
-| `work/01_UserTechs/` | 1 | Extracted KUKA UserTech XML, same tree as `KSS9-MercedesPackages/...` |
+| `work/01_UserTechs/` or `MBOLP_V{version}/01_UserTechs/` | 1 | Extracted KUKA UserTech XML, same tree as `KSS9-MercedesPackages/...` |
 | `work/02_SortedUserTechs/` | 1 | Flat `Kuka` / `MB` / `NoProcCode` / `NoDelivery` copy of those XML files |
 | `work/03_TechnologyXML/` | 2 | ERTC `Technology#*.xml` from `MasterConfig.json` (directory mode) |
 | `work/04_SortedTechnologyXML/` | 2 | Same Technology XML files, flat |
 | `work/05_docs/` | 4 | Markdown and PowerPoint summary (PROC, TK, ActionCommands, inline forms) |
 | `work/06_Source/` | 3 | Assembled MBOLP package (`InputData.MBOLPTargetPath`): sibling `xml/` (KUKA UserTech XML) and `Config-Files/` (`Technology#*.xml`), plus `MasterConfig.json` |
+
+`InputData.MbolpVersion` (`4.2`) replaces the `work/` parent with `MBOLP_V4.2/`.
 
 Do not commit DailyBundle KOPs or generated XML.
 
