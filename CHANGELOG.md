@@ -12,7 +12,9 @@ All notable changes to the `pyMBOLP` project are recorded here.
   joints. Via and process tags sit at a reachable cartesian matching that
   pose. Motion commands get an explicit PTP, LIN, or CIRC RobotMotion. PTP
   also gets the same joint target. Cartesian targets (ViaPoints, LIN, CIRC)
-  use KUKA config S2. Every RobotMotion sets tool and base profile 1.
+  use KUKA config S2. Every RobotMotion uses `Tool[1]` and `Base[1]`
+  (created with a zero pose when missing). The controller `Default`
+  profile is not assigned.
 
 - Catalog writing keeps a workspace cartesian fallback when the selected
   robot (or a parent reached from a child) has no readable world pose.
@@ -23,6 +25,12 @@ All notable changes to the `pyMBOLP` project are recorded here.
 - Optional step `v5-download-process` (build switch `V5DownloadProcess`) downloads each process RobotTask as OLP XML into its own folder under `DefaultFolders.V5ProcessActions` (default `work/07_V5ProcessActions`). Example: `07_download_v5_process_actions.py`.
 - Documentation has new summary slides for UserTech packages with and without process mapping. Non-process detail slides are grouped by package instead of XML file.
 - `Settings.Build.Clean` and CLI `--clean` / `--no-clean` remove work folders and `InputData.MBOLPTargetPath` before `build`. On `run`, `--clean` removes only the output folders of the named steps.
+
+### Fixed
+
+- Process RobotMotions reuse the controller motion profile before changing
+  PTP/LIN/CIRC type, so DELMIA does not prompt "Motion Profile name already
+  exists".
 
 ### Changed
 
@@ -65,7 +73,7 @@ All notable changes to the `pyMBOLP` project are recorded here.
 - Choose what happens to existing RobotTasks with `--existing-task`: keep, clear operations, or delete and recreate.
 - Catalog motion tags are named after their process code and have a `PROC` attribute.
 - Generic actions get `ActionIcon` from the ERTC `icon` attribute.
-- RobotMotions use tool and base profile 1. LIN motions also get a linear motion type and a `m/s` motion profile.
+- RobotMotions use tool and base profile 1 (`Tool[1]` / `Base[1]`). LIN motions also get a linear motion type and a `m/s` motion profile.
 
 ### Changed
 

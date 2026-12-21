@@ -552,7 +552,9 @@ class TestWriter:
         process_tag = FakeTag("T1")
         result = V5ActionCatalogWriter(
             robot, motion_tag=process_tag, complete_program=True
-        ).apply(plan)  # type: ignore[arg-type]
+        ).apply(
+            plan
+        )  # type: ignore[arg-type]
         assert result.ok
         assert result.tasks == 1
         assert result.operations == 6
@@ -935,6 +937,31 @@ class TestWriter:
         result = V5ActionCatalogWriter(FakeRobot()).apply(())  # type: ignore[arg-type]
         assert result == ApplyResult()
 
+    def test_apply_ensures_tool_and_base_profiles(self, monkeypatch: Any) -> None:
+        called: list[tuple[str, int, int]] = []
+
+        def fake_ensure(
+            robot: Any, *, tool_number: int, base_number: int
+        ) -> tuple[str, str]:
+            called.append((robot.name, tool_number, base_number))
+            return ("Tool[1]", "Base[1]")
+
+        monkeypatch.setattr("mbolp.actions.apply.ensure_numbered_profiles", fake_ensure)
+        plan = (
+            PlannedTask(
+                name="C110",
+                proc="C110",
+                display_name="Clinchen",
+                source_path=None,
+                operations=(),
+            ),
+        )
+        result = V5ActionCatalogWriter(FakeRobot(), tool_number=1, base_number=1).apply(
+            plan
+        )  # type: ignore[arg-type]
+        assert result.ok
+        assert called == [("010RB_100", 1, 1)]
+
     def test_missing_task_factory_is_recorded_before_tasks(self) -> None:
         robot = FakeRobot()
         robot.has_robot_task_factory = False
@@ -970,7 +997,9 @@ class TestWriter:
         )
         result = V5ActionCatalogWriter(
             robot, existing_task=ExistingTaskAction.KEEP
-        ).apply(plan)  # type: ignore[arg-type]
+        ).apply(
+            plan
+        )  # type: ignore[arg-type]
         assert result.ok
         assert robot.deleted == []
         assert robot.tasks["C110"] is existing
@@ -1009,7 +1038,9 @@ class TestWriter:
         )
         result = V5ActionCatalogWriter(
             robot, existing_task=ExistingTaskAction.DELETE_TASK
-        ).apply(plan)  # type: ignore[arg-type]
+        ).apply(
+            plan
+        )  # type: ignore[arg-type]
         assert result.ok
         assert robot.deleted == []
 
@@ -1018,7 +1049,9 @@ class TestWriter:
         robot.try_get_task = None  # type: ignore[assignment]
         result = V5ActionCatalogWriter(
             robot, existing_task=ExistingTaskAction.DELETE_TASK
-        ).apply(plan)  # type: ignore[arg-type]
+        ).apply(
+            plan
+        )  # type: ignore[arg-type]
         assert result.ok
         assert robot.deleted == ["C110"]
 
@@ -1027,7 +1060,9 @@ class TestWriter:
         robot.delete_robot_task = None  # type: ignore[assignment]
         result = V5ActionCatalogWriter(
             robot, existing_task=ExistingTaskAction.DELETE_TASK
-        ).apply(plan)  # type: ignore[arg-type]
+        ).apply(
+            plan
+        )  # type: ignore[arg-type]
         assert result.ok
         assert "C110" in robot.tasks
 
@@ -1135,7 +1170,9 @@ class TestWriter:
         )
         result = V5ActionCatalogWriter(
             robot, existing_task=ExistingTaskAction.DELETE_TASK
-        ).apply(plan)  # type: ignore[arg-type]
+        ).apply(
+            plan
+        )  # type: ignore[arg-type]
         assert result.ok
         assert robot.deleted == []
         assert "C110" in robot.tasks
@@ -1434,13 +1471,13 @@ class TestConfigureRobotMotion:
         assert types == []
         assert applied[0].tool_profile == "TOOL1"
         assert applied[0].object_frame_profile == "BASE1"
-        assert applied[0].motion_profile is None
+        assert applied[0].motion_profile == "100%"
 
 
 class TestPickProfiles:
     def test_prefers_named_tool_and_base(self) -> None:
-        assert tool_profile_candidates(1)[0] == "TOOL1"
-        assert base_profile_candidates(1)[0] == "BASE1"
+        assert tool_profile_candidates(1)[0] == "Tool[1]"
+        assert base_profile_candidates(1)[0] == "Base[1]"
         assert (
             pick_numbered_profile(["Default", "TOOL1"], 1, tool_profile_candidates(1))
             == "TOOL1"
@@ -1450,9 +1487,14 @@ class TestPickProfiles:
         )
 
     def test_falls_back_to_numbered_index(self) -> None:
+        assert tool_profile_candidates(1)[0] == "Tool[1]"
+        assert base_profile_candidates(1)[0] == "Base[1]"
         assert pick_numbered_profile(
             ["Gun", "Gun2"], 1, tool_profile_candidates(1)
-        ) == ("Gun")
+        ) == ("Tool[1]")
+        assert pick_numbered_profile(["Default"], 1, tool_profile_candidates(1)) == (
+            "Tool[1]"
+        )
 
     def test_ms_profile_prefers_2ms_then_any_ms(self) -> None:
         assert pick_ms_motion_profile(["100%", "2m/s"]) == "2m/s"

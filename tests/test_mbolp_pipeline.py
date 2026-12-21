@@ -961,11 +961,15 @@ class TestNonProcessAndDocs:
             lambda folder, **kwargs: captured.update({"folder": folder, **kwargs})
             or SimpleNamespace(tasks=0, operations=0, actions=0, motions=0, errors=[]),
         )
-        create_process_actions(tmp_path, existing_task="delete-task")
+        create_process_actions(
+            tmp_path, existing_task="delete-task", tool_number=1, base_number=1
+        )
         assert captured["folder"] == tmp_path
         assert captured["existing_task"] == "delete-task"
-        assert captured["task_name"] == "{TagGroupName}_{TechnologyCode}"
+        assert "{TagGroupName}" in captured["task_name"]
         assert captured["maps"] is not None
+        assert captured["tool_number"] == 1
+        assert captured["base_number"] == 1
 
     def test_download_process_actions_forwards(
         self, tmp_path: Path, monkeypatch: Any

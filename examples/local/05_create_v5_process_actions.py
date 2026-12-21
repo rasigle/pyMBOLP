@@ -15,6 +15,10 @@ from mbolp import create_process_actions
 from mbolp.actions import ExistingTaskAction
 
 EXISTING_TASK = ExistingTaskAction.DELETE_TASK
+# Motion operations use these controller profiles, not Default.
+# Missing Tool[1] / Base[1] are created with a zero pose.
+TOOL_NUMBER = 1
+BASE_NUMBER = 1
 
 
 def main() -> int:
@@ -26,6 +30,8 @@ def main() -> int:
             TECHNOLOGY_XML,
             existing_task=EXISTING_TASK,
             layout=LAYOUT,
+            tool_number=TOOL_NUMBER,
+            base_number=BASE_NUMBER,
         )
     except (FileNotFoundError, RuntimeError, TypeError, ValueError) as exc:
         print(exc, file=sys.stderr)

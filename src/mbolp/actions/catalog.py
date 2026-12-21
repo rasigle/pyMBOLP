@@ -13,6 +13,8 @@ from pyv5robotlib import Robot, try_attach
 from pyv5robotlib.robot._com import COM_ERRORS
 
 from mbolp.actions.apply import (
+    DEFAULT_BASE_NUMBER,
+    DEFAULT_TOOL_NUMBER,
     ApplyResult,
     ExistingTaskAction,
     V5ActionCatalogWriter,
@@ -66,6 +68,8 @@ def create_actions(
     session: Any | None = None,
     existing_task: ExistingTaskAction | str = ExistingTaskAction.KEEP,
     complete_program: bool = False,
+    tool_number: int = DEFAULT_TOOL_NUMBER,
+    base_number: int = DEFAULT_BASE_NUMBER,
 ) -> ApplyResult:
     """Create the planned tasks, operations, and actions on ``robot``."""
     result = V5ActionCatalogWriter(
@@ -73,6 +77,8 @@ def create_actions(
         session=session,
         existing_task=existing_task,
         complete_program=complete_program,
+        tool_number=tool_number,
+        base_number=base_number,
     ).apply(tasks)
     logger.info(
         "Created %s task(s), %s operation(s), %s action(s), %s motion(s) on '%s'.",
@@ -93,6 +99,8 @@ def actions_for_planned_tasks(
     *,
     existing_task: ExistingTaskAction | str = ExistingTaskAction.KEEP,
     complete_program: bool = False,
+    tool_number: int = DEFAULT_TOOL_NUMBER,
+    base_number: int = DEFAULT_BASE_NUMBER,
 ) -> ApplyResult:
     """Attach to V5, select a robot, and create the planned action catalog."""
     planned = tuple(tasks)
@@ -113,6 +121,8 @@ def actions_for_planned_tasks(
         session=session,
         existing_task=existing_task,
         complete_program=complete_program,
+        tool_number=tool_number,
+        base_number=base_number,
     )
 
 
@@ -123,11 +133,14 @@ def actions_for_technology_xmls(
     existing_task: ExistingTaskAction | str = ExistingTaskAction.KEEP,
     maps: UserTechMaps | None = None,
     task_name: str | None = None,
+    tool_number: int = DEFAULT_TOOL_NUMBER,
+    base_number: int = DEFAULT_BASE_NUMBER,
 ) -> ApplyResult:
     """Attach to V5, select a robot, and create the ERTC action catalog.
 
     ``folder`` is a directory of ERTC ``Technology#*.xml`` files.
     ``existing_task`` is ``keep``, ``clear-operations``, or ``delete-task``.
+    Motion operations use ``Tool[{tool_number}]`` and ``Base[{base_number}]``.
     """
     tasks = load_technology_files(
         folder, recursive=recursive, maps=maps, task_name=task_name
@@ -135,7 +148,11 @@ def actions_for_technology_xmls(
     if not tasks:
         raise RuntimeError(f"No ERTC technology files found in {folder}.")
     return actions_for_planned_tasks(
-        tasks, existing_task=existing_task, complete_program=True
+        tasks,
+        existing_task=existing_task,
+        complete_program=True,
+        tool_number=tool_number,
+        base_number=base_number,
     )
 
 

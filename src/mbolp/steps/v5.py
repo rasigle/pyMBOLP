@@ -19,6 +19,7 @@ from mbolp.actions import (
     load_technology_files,
     plan_usertech_xml,
 )
+from mbolp.actions.apply import DEFAULT_BASE_NUMBER, DEFAULT_TOOL_NUMBER
 from mbolp.actions.plan import DEFAULT_PROCESS_TASK_NAME
 from mbolp.config import (
     classify_usertech_bucket,
@@ -56,8 +57,14 @@ def create_process_actions(
     existing_task: ExistingTaskAction | str = ExistingTaskAction.KEEP,
     recursive: bool = True,
     layout: Layout | None = None,
+    tool_number: int = DEFAULT_TOOL_NUMBER,
+    base_number: int = DEFAULT_BASE_NUMBER,
 ) -> ApplyResult:
-    """Optional: create V5 tasks from ERTC ``Technology#*.xml`` files."""
+    """Optional: create V5 tasks from ERTC ``Technology#*.xml`` files.
+
+    Each motion operation uses ``Tool[{tool_number}]`` and
+    ``Base[{base_number}]``. Missing profiles are created with a zero pose.
+    """
     workspace = layout or default_layout()
     source = Path(folder) if folder is not None else workspace.ertc
     maps, task_name = _process_plan_options(workspace)
@@ -68,6 +75,8 @@ def create_process_actions(
         existing_task=existing_task,
         maps=maps,
         task_name=task_name,
+        tool_number=tool_number,
+        base_number=base_number,
     )
 
 

@@ -16,6 +16,10 @@ from mbolp.config import load_settings
 from mbolp.paths import Layout
 
 MASTER_CONFIG = Path(__file__).resolve().parents[2] / "config" / "MasterConfig.json"
+# Motion operations use these controller profiles, not Default.
+# Missing Tool[1] / Base[1] are created with a zero pose.
+TOOL_NUMBER = 1
+BASE_NUMBER = 1
 
 
 def main() -> int:
@@ -28,6 +32,8 @@ def main() -> int:
         result = create_process_actions(
             layout=layout,
             existing_task=settings.v5_actions.existing_task,
+            tool_number=TOOL_NUMBER,
+            base_number=BASE_NUMBER,
         )
     except (FileNotFoundError, RuntimeError, TypeError, ValueError) as exc:
         print(exc, file=sys.stderr)

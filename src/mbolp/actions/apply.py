@@ -22,12 +22,18 @@ from pyv5robotlib.robot.motion import (
     LINEAR_MOVE,
     base_profile_candidates,
     configure_robot_motion,
+    ensure_numbered_profiles,
     ensure_robot_motion,
+    numbered_base_profile_name,
+    numbered_tool_profile_name,
     pick_ms_motion_profile,
     pick_numbered_profile,
     tool_profile_candidates,
 )
-from pyv5robotlib.robot.motion_profile_editor import RobotMotionProfileEditor
+from pyv5robotlib.robot.motion_profile_editor import (
+    RobotMotionProfileEditor,
+    ensure_motion_type,
+)
 from pyv5robotlib.robot.motion_settings import V5RobotMotionSettings
 from pyv5robotlib.robot.parameters import set_string_parameter, set_tag_user_property
 from pyv5robotlib.robot.tag import active_document, first_tag_on_robot
@@ -53,8 +59,8 @@ logger = logging.getLogger(__name__)
 DEFAULT_TAG_GROUP = "TechnologyTags"
 DEFAULT_TAG = "Technology"
 HOME_OPERATION_NAME = "HOME"
-VIA_TO_OPERATION_NAME = "ViaTo"
-VIA_OFF_OPERATION_NAME = "ViaOff"
+VIA_TO_OPERATION_NAME = "LHP010"
+VIA_OFF_OPERATION_NAME = "LHP020"
 VIA_MODE_PROCESS = 0
 VIA_MODE_VIA = 1
 JOINT_MOVE = 0
@@ -63,7 +69,7 @@ VIA_OFFSET_MM = 200.0
 VIA_FALLBACK_X_MM = 800.0
 VIA_FALLBACK_Z_MM = 800.0
 # Typical 6-axis ready pose: A2 tucked, A3 up. DELMIA SetJointTarget uses radians.
-REACHABLE_JOINT_DEGREES = (0.0, -90.0, 90.0, 0.0, 0.0, 0.0)
+REACHABLE_JOINT_DEGREES = (10.0, -90.0, 80.0, -30, 10.0, 45.0)
 # KUKA S2. Same value MB_Tech_Tool writes with RobotMotion.SetConfig.
 CARTESIAN_CONFIG_S2 = 2
 _METERS_TO_MM = 1000.0
@@ -77,9 +83,11 @@ _tcp_pose_by_robot = LiveObjectMap()
 __all__ = [
     "CARTESIAN_CONFIG_S2",
     "CIRCULAR_MOVE",
+    "DEFAULT_BASE_NUMBER",
     "DEFAULT_LIN_MOTION_PROFILE",
     "DEFAULT_TAG",
     "DEFAULT_TAG_GROUP",
+    "DEFAULT_TOOL_NUMBER",
     "HOME_OPERATION_NAME",
     "JOINT_MOVE",
     "LINEAR_MOVE",
@@ -92,8 +100,11 @@ __all__ = [
     "base_profile_candidates",
     "create_named_operation",
     "ensure_generic_action",
+    "ensure_numbered_profiles",
     "ensure_robot_motion",
     "first_or_create_tag",
+    "numbered_base_profile_name",
+    "numbered_tool_profile_name",
     "pick_ms_motion_profile",
     "pick_numbered_profile",
     "reachable_joint_radians",
@@ -164,6 +175,17 @@ class V5ActionCatalogWriter:
 
         self._program_joints = self._home_joint_values()
         self._program_pose = reachable_cartesian_pose(self.robot, self._program_joints)
+        tool_name, base_name = ensure_numbered_profiles(
+            self.robot,
+            tool_number=self.tool_number,
+            base_number=self.base_number,
+        )
+        logger.info(
+            "RobotMotion tool '%s' and base '%s' on '%s'.",
+            tool_name or numbered_tool_profile_name(self.tool_number),
+            base_name or numbered_base_profile_name(self.base_number),
+            self.robot.name,
+        )
         if self.motion_tag is not None:
             _place_tag_pose(self.motion_tag, self._program_pose)
         tags_by_proc = self._motion_tags_by_proc(tasks)
@@ -423,9 +445,8 @@ class V5ActionCatalogWriter:
     def _home_joint_values(self) -> list[float]:
         joints = reachable_joint_radians(self.robot)
         logger.info(
-            "Using reachable HOME joints (%s DOF, 0/-90/90/0/0/0 deg) on '%s'.",
-            len(joints),
-            self.robot.name,
+            f"Using reachable HOME joints ({len(joints)} "
+            f"DOF {'/'.join(f'{math.degrees(j):.2f}' for j in joints)} deg) on '{self.robot.name}'."
         )
         return joints
 
@@ -435,21 +456,21 @@ class V5ActionCatalogWriter:
         process_tag: V5Tag | None,
         pose: Pose | None = None,
     ) -> tuple[V5Tag | None, V5Tag | None]:
-        group = None
-        document = None
+        taggroup = None
         tag = process_tag
         if tag is None:
-            group = _catalog_tag_group(self.robot, session=self.session)
+            taggroup = _catalog_tag_group(self.robot, session=self.session)
             document = active_document(self.robot, self.session)
-            tag = _tag_in_catalog_group(group, planned.proc, document=document)
-        if group is None:
-            group = _catalog_tag_group(self.robot, session=self.session)
+            tag = _tag_in_catalog_group(taggroup, planned.proc, document=document)
+        if taggroup is None:
+            taggroup = _catalog_tag_group(self.robot, session=self.session)
+
         stem = v5_name(tag.name, fallback=DEFAULT_TAG).replace("-", "")
-        via_to = group.ensure_tag(f"{stem}_ViaTo")
-        via_off = group.ensure_tag(f"{stem}_ViaOff")
+        via_to = taggroup.ensure_tag(f"{stem}_LHP010")
+        via_off = taggroup.ensure_tag(f"{stem}_LHP020")
         base = pose or process_cartesian_pose(tag)
-        _place_tag_pose(via_to, offset_pose(base, 0.0, 0.0, VIA_OFFSET_MM))
-        _place_tag_pose(via_off, offset_pose(base, VIA_OFFSET_MM, 0.0, 0.0))
+        _place_tag_pose(via_to, offset_pose(base, 0.0, VIA_OFFSET_MM, VIA_OFFSET_MM))
+        _place_tag_pose(via_off, offset_pose(base, VIA_OFFSET_MM, VIA_OFFSET_MM, 0.0))
         logger.info(
             "ViaPoints '%s' and '%s' use cartesian tags offset from '%s'.",
             via_to.name,
@@ -469,16 +490,7 @@ def _process_motion_type(planned: PlannedOperation) -> int:
 
 def _set_motion_type(motion: Any, motion_type: int) -> None:
     try:
-        setter = getattr(motion, "set_motion_type", None)
-        if callable(setter):
-            setter(motion_type)
-            return
-        com = raw_com(motion)
-        raw_setter = getattr(com, "SetMotionType", None)
-        if callable(raw_setter):
-            raw_setter(motion_type)
-            return
-        raise AttributeError("SetMotionType")
+        ensure_motion_type(motion, motion_type)
     except _COM_ERRORS as exc:
         logger.warning(
             "DELMIA could not set motion type %s on RobotMotion: %s",
