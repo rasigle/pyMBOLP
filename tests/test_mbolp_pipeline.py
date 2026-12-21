@@ -26,6 +26,8 @@ _PRESENTATION_CONTENT_TYPE = b"application/vnd.openxmlformats-officedocument.pre
 _TEMPLATE_CONTENT_TYPE = (
     b"application/vnd.openxmlformats-officedocument.presentationml.template.main+xml"
 )
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+_MASTER_CONFIG = _REPO_ROOT / "config" / "MasterConfig.json"
 
 
 def _assert_tables_below_title(deck: Any) -> None:
@@ -82,21 +84,26 @@ class TestPipeline:
         self, tmp_path: Path, monkeypatch: Any
     ) -> None:
         order: list[str] = []
+
+        def _record(name: str) -> SimpleNamespace:
+            order.append(name)
+            return SimpleNamespace()
+
         monkeypatch.setattr(
             "mbolp.pipeline.extract_usertech",
-            lambda *_args, **_kwargs: order.append("extract") or SimpleNamespace(),
+            lambda *_args, **_kwargs: _record("extract"),
         )
         monkeypatch.setattr(
             "mbolp.pipeline.convert_usertech_to_ertc",
-            lambda *_args, **_kwargs: order.append("convert") or SimpleNamespace(),
+            lambda *_args, **_kwargs: _record("convert"),
         )
         monkeypatch.setattr(
             "mbolp.pipeline.assemble_source_folder",
-            lambda *_args, **_kwargs: order.append("source") or SimpleNamespace(),
+            lambda *_args, **_kwargs: _record("source"),
         )
         monkeypatch.setattr(
             "mbolp.pipeline.document_xmls",
-            lambda *_args, **_kwargs: order.append("docs") or SimpleNamespace(),
+            lambda *_args, **_kwargs: _record("docs"),
         )
         layout = Layout.from_root(tmp_path)
         result = build(kops=tmp_path / "kops", layout=layout)
@@ -161,13 +168,18 @@ class TestPipeline:
         self, tmp_path: Path, monkeypatch: Any
     ) -> None:
         order: list[str] = []
+
+        def _record(name: str) -> SimpleNamespace:
+            order.append(name)
+            return SimpleNamespace()
+
         monkeypatch.setattr(
             "mbolp.pipeline.extract_usertech",
-            lambda *_args, **_kwargs: order.append("extract") or SimpleNamespace(),
+            lambda *_args, **_kwargs: _record("extract"),
         )
         monkeypatch.setattr(
             "mbolp.pipeline.convert_usertech_to_ertc",
-            lambda *_args, **_kwargs: order.append("convert") or SimpleNamespace(),
+            lambda *_args, **_kwargs: _record("convert"),
         )
         config_dir = tmp_path / "config"
         config_dir.mkdir()
@@ -276,17 +288,22 @@ class TestPipeline:
         self, tmp_path: Path, monkeypatch: Any
     ) -> None:
         order: list[str] = []
+
+        def _record(name: str) -> SimpleNamespace:
+            order.append(name)
+            return SimpleNamespace()
+
         monkeypatch.setattr(
             "mbolp.pipeline.extract_usertech",
-            lambda *_args, **_kwargs: order.append("extract") or SimpleNamespace(),
+            lambda *_args, **_kwargs: _record("extract"),
         )
         monkeypatch.setattr(
             "mbolp.pipeline.convert_usertech_to_ertc",
-            lambda *_args, **_kwargs: order.append("convert") or SimpleNamespace(),
+            lambda *_args, **_kwargs: _record("convert"),
         )
         monkeypatch.setattr(
             "mbolp.pipeline.document_xmls",
-            lambda *_args, **_kwargs: order.append("docs") or SimpleNamespace(),
+            lambda *_args, **_kwargs: _record("docs"),
         )
         config_dir = tmp_path / "config"
         config_dir.mkdir()
@@ -827,7 +844,7 @@ GLUE_XML = """\
 
 class TestNonProcessAndDocs:
     def test_nonprocess_lists_xmls(self, tmp_path: Path) -> None:
-        config = Path("config/MasterConfig.json")
+        config = _MASTER_CONFIG
         usertechs = tmp_path / "KSS9-MercedesPackages" / "MB_ToolChange_9.0.0.23"
         usertechs.mkdir(parents=True)
         xml = usertechs / "MB_ToolChange.xml"
@@ -839,7 +856,7 @@ class TestNonProcessAndDocs:
         assert plan.apply is None
 
     def test_nonprocess_plans_inline_forms(self, tmp_path: Path) -> None:
-        config = Path("config/MasterConfig.json")
+        config = _MASTER_CONFIG
         folder = tmp_path / "KSS9-MercedesPackages" / "MB_ToolChange_9.0.0.23"
         folder.mkdir(parents=True)
         xml = folder / "MB_ToolChange.xml"
@@ -852,7 +869,7 @@ class TestNonProcessAndDocs:
         assert plan.apply is None
 
     def test_nonprocess_skips_no_delivery(self, tmp_path: Path) -> None:
-        config = Path("config/MasterConfig.json")
+        config = _MASTER_CONFIG
         folder = tmp_path / "KSS9-MercedesPackages" / "MB_BaseProject_90.0.15.170"
         folder.mkdir(parents=True)
         (folder / "MB_BASEPROJECT_MAINOV.xml").write_text(
@@ -865,7 +882,7 @@ class TestNonProcessAndDocs:
     def test_nonprocess_skips_no_delivery_timestamped_package(
         self, tmp_path: Path
     ) -> None:
-        config = Path("config/MasterConfig.json")
+        config = _MASTER_CONFIG
         folder = (
             tmp_path
             / "KSS9-MercedesPackages"
@@ -880,7 +897,7 @@ class TestNonProcessAndDocs:
         assert plan.tasks == ()
 
     def test_nonprocess_skips_no_delivery_xml_name(self, tmp_path: Path) -> None:
-        config = Path("config/MasterConfig.json")
+        config = _MASTER_CONFIG
         folder = tmp_path / "KSS9-MercedesPackages" / "MB_ToolChange_9.0.0.23"
         folder.mkdir(parents=True)
         (folder / "StateControl.xml").write_text(USERTECH_XML, encoding="utf-8")
@@ -891,7 +908,7 @@ class TestNonProcessAndDocs:
     def test_create_nonprocess_writes_planned_tasks(
         self, tmp_path: Path, monkeypatch: Any
     ) -> None:
-        config = Path("config/MasterConfig.json")
+        config = _MASTER_CONFIG
         folder = tmp_path / "KSS9-MercedesPackages" / "MB_ToolChange_9.0.0.23"
         folder.mkdir(parents=True)
         (folder / "MB_ToolChange.xml").write_text(USERTECH_XML, encoding="utf-8")
@@ -922,7 +939,7 @@ class TestNonProcessAndDocs:
     def test_create_nonprocess_empty_does_not_attach(
         self, tmp_path: Path, monkeypatch: Any
     ) -> None:
-        config = Path("config/MasterConfig.json")
+        config = _MASTER_CONFIG
         folder = tmp_path / "KSS9-MercedesPackages" / "MB_ToolChange_9.0.0.23"
         folder.mkdir(parents=True)
         (folder / "MB_ToolChange.xml").write_text("<a/>", encoding="utf-8")
@@ -979,7 +996,7 @@ class TestNonProcessAndDocs:
             usertechs=tmp_path / "missing",
             ertc=ertc,
             output=docs,
-            config=Path("config/MasterConfig.json"),
+            config=_MASTER_CONFIG,
             write_powerpoint=False,
         )
         assert result.markdown is not None
@@ -998,7 +1015,7 @@ class TestNonProcessAndDocs:
             usertechs=tmp_path / "missing",
             ertc=ertc,
             output=docs,
-            config=Path("config/MasterConfig.json"),
+            config=_MASTER_CONFIG,
             write_powerpoint=True,
         )
         assert result.powerpoint is not None
@@ -1020,7 +1037,7 @@ class TestNonProcessAndDocs:
             usertechs=tmp_path / "missing",
             ertc=ertc,
             output=tmp_path / "docs",
-            config=Path("config/MasterConfig.json"),
+            config=_MASTER_CONFIG,
             template=template,
         )
         assert result.ok
@@ -1047,7 +1064,7 @@ class TestNonProcessAndDocs:
             usertechs=tmp_path,
             ertc=ertc,
             output=tmp_path / "docs",
-            config=Path("config/MasterConfig.json"),
+            config=_MASTER_CONFIG,
             write_powerpoint=True,
         )
         assert result.ok
@@ -1104,10 +1121,11 @@ class TestNonProcessAndDocs:
             usertechs=tmp_path,
             ertc=ertc,
             output=tmp_path / "docs",
-            config=Path("config/MasterConfig.json"),
+            config=_MASTER_CONFIG,
             write_powerpoint=True,
         )
         assert result.ok
+        assert result.markdown is not None
         text = result.markdown.read_text(encoding="utf-8")
         package_rows = [
             line for line in text.splitlines() if line.startswith("| MB_ArcTechAddOn |")
@@ -1196,7 +1214,7 @@ class TestCompanyTemplate:
             usertechs=tmp_path / "missing",
             ertc=ertc,
             output=tmp_path / "docs",
-            config=Path("config/MasterConfig.json"),
+            config=_MASTER_CONFIG,
             template=ENGROTEC_TEMPLATE,
         )
         assert result.ok

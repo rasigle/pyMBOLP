@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import math
 from contextlib import nullcontext
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from pyv5robotlib.core.pose import Pose
 from pyv5robotlib.robot.generic_action import (
     child_reference_for_action,
     create_generic_action_reference,
@@ -13,20 +15,34 @@ from pyv5robotlib.robot.motion import configure_robot_motion
 from pyv5robotlib.robot.task import clear_operations, list_operations
 
 from mbolp.actions.apply import (
+    CIRCULAR_MOVE,
     DEFAULT_LIN_MOTION_PROFILE,
     DEFAULT_TAG,
     DEFAULT_TAG_GROUP,
+    HOME_OPERATION_NAME,
+    JOINT_MOVE,
     LINEAR_MOVE,
+    REACHABLE_JOINT_DEGREES,
+    VIA_FALLBACK_X_MM,
+    VIA_FALLBACK_Z_MM,
+    VIA_OFF_OPERATION_NAME,
+    VIA_OFFSET_MM,
+    VIA_TO_OPERATION_NAME,
     ApplyResult,
     ExistingTaskAction,
     V5ActionCatalogWriter,
+    _via_cartesian_pose,
     base_profile_candidates,
+    cartesian_pose_from_motion,
     create_named_operation,
     ensure_generic_action,
     ensure_robot_motion,
     first_or_create_tag,
+    offset_pose,
     pick_ms_motion_profile,
     pick_numbered_profile,
+    reachable_cartesian_pose,
+    reachable_joint_radians,
     set_action_attributes,
     set_string_parameter,
     set_tag_proc,
@@ -42,6 +58,13 @@ class FakeTag:
         self.parameters = FakeParameters()
         self.user_ref_properties = self.parameters
         self.reference_product = self
+        self.world_pose = Pose()
+
+    def get_world_pose(self) -> Pose:
+        return self.world_pose
+
+    def set_world_pose(self, pose: Pose) -> None:
+        self.world_pose = pose
 
 
 class FakeGroup:
@@ -398,9 +421,7 @@ class TestWriter:
             ),
         )
 
-        result = V5ActionCatalogWriter(robot, motion_tag=FakeTag("T1")).apply(
-            plan
-        )  # type: ignore[arg-type]
+        result = V5ActionCatalogWriter(robot, motion_tag=FakeTag("T1")).apply(plan)  # type: ignore[arg-type]
         assert result.ok
         assert result.tasks == 1
         assert result.operations == 2
@@ -416,6 +437,341 @@ class TestWriter:
         assert created[4][0] == "action"
         assert created[4][1] == "MB_Clinching.Init"
         assert created[4][3] is None
+
+    def test_complete_program_wraps_process_operations(self, monkeypatch: Any) -> None:
+        robot = FakeRobot()
+        created: list[tuple[Any, ...]] = []
+        via_modes: list[tuple[str, int]] = []
+        motion_types: list[int] = []
+        joint_targets: list[list[float]] = []
+        via_to = FakeTag("C110_ViaTo")
+        via_off = FakeTag("C110_ViaOff")
+        joints = [0.1, -1.2, 1.3, 0.0, 1.4, 0.0]
+
+        def fake_create_named_operation(task: FakeTask, name: str) -> SimpleNamespace:
+            task.operations.append(name)
+            created.append(("operation", name))
+            return SimpleNamespace(name=name)
+
+        def fake_ensure_robot_motion(
+            operation: Any, tag: Any, **kwargs: Any
+        ) -> SimpleNamespace:
+            created.append(
+                (
+                    "motion",
+                    tag.name,
+                    kwargs.get("lin"),
+                    kwargs.get("tool_number"),
+                    kwargs.get("base_number"),
+                )
+            )
+            return SimpleNamespace(name="RobotMotion", tag=tag)
+
+        def fake_ensure_generic_action(
+            operation: Any, planned: PlannedAction, reference: Any
+        ) -> SimpleNamespace:
+            created.append(("action", planned.name))
+            return SimpleNamespace(name=planned.name, parameters=FakeParameters())
+
+        home_profiles: list[tuple[Any, Any]] = []
+
+        def fake_configure_robot_motion(*_args: Any, **kwargs: Any) -> None:
+            home_profiles.append((kwargs.get("tool_number"), kwargs.get("base_number")))
+
+        monkeypatch.setattr(
+            "mbolp.actions.apply.create_named_operation", fake_create_named_operation
+        )
+        monkeypatch.setattr(
+            "mbolp.actions.apply.ensure_robot_motion", fake_ensure_robot_motion
+        )
+        monkeypatch.setattr(
+            "mbolp.actions.apply.ensure_generic_action", fake_ensure_generic_action
+        )
+        monkeypatch.setattr(
+            "mbolp.actions.apply.set_via_mode",
+            lambda operation, mode: via_modes.append((operation.name, mode)),
+        )
+        monkeypatch.setattr(
+            "mbolp.actions.apply._get_or_create_motion",
+            lambda _operation: SimpleNamespace(name="HomeMotion"),
+        )
+        monkeypatch.setattr(
+            "mbolp.actions.apply.configure_robot_motion", fake_configure_robot_motion
+        )
+        monkeypatch.setattr(
+            "mbolp.actions.apply.RobotMotionProfileEditor.apply_joint_target",
+            lambda _motion, settings: joint_targets.append(list(settings.joint_values)),
+        )
+        monkeypatch.setattr(
+            "mbolp.actions.apply._set_motion_type",
+            lambda _motion, motion_type: motion_types.append(motion_type),
+        )
+        monkeypatch.setattr(
+            "mbolp.actions.apply.V5ActionCatalogWriter._home_joint_values",
+            lambda _self: joints,
+        )
+        monkeypatch.setattr(
+            "mbolp.actions.apply.V5ActionCatalogWriter._via_tags",
+            lambda *_args: (via_to, via_off),
+        )
+
+        plan = (
+            PlannedTask(
+                name="C110",
+                proc="C110",
+                display_name="Clinchen",
+                source_path=None,
+                operations=(
+                    PlannedOperation(
+                        name="LIN_MB_CL_Process",
+                        needs_robot_motion=True,
+                        is_lin_motion=True,
+                        action=PlannedAction(
+                            name="MB_Clinching.LIN_MB_CL_Process",
+                            action_type="DoubleMoveMechanism",
+                            proc="C110",
+                            olp_info="OLPMoveAction",
+                        ),
+                    ),
+                    PlannedOperation(
+                        name="Init",
+                        needs_robot_motion=False,
+                        action=PlannedAction(
+                            name="MB_Clinching.Init",
+                            action_type="Delay",
+                            proc="C110",
+                            olp_info="OLPAction",
+                        ),
+                    ),
+                ),
+            ),
+        )
+        result = V5ActionCatalogWriter(
+            robot, motion_tag=FakeTag("T1"), complete_program=True
+        ).apply(plan)  # type: ignore[arg-type]
+        assert result.ok
+        assert result.tasks == 1
+        assert result.operations == 6
+        assert result.actions == 2
+        assert result.motions == 5
+        assert [item[1] for item in created if item[0] == "operation"] == [
+            HOME_OPERATION_NAME,
+            VIA_TO_OPERATION_NAME,
+            "LIN_MB_CL_Process",
+            "Init",
+            VIA_OFF_OPERATION_NAME,
+            f"{HOME_OPERATION_NAME}_2",
+        ]
+        assert ("motion", "C110_ViaTo", True, 1, 1) in created
+        assert ("motion", "C110_ViaOff", True, 1, 1) in created
+        assert ("motion", "T1", True, 1, 1) in created
+        assert home_profiles == [(1, 1), (1, 1)]
+        assert joint_targets == [joints, joints]
+        assert LINEAR_MOVE in motion_types
+        assert (HOME_OPERATION_NAME, 0) in via_modes
+        assert (VIA_TO_OPERATION_NAME, 1) in via_modes
+        assert (VIA_OFF_OPERATION_NAME, 1) in via_modes
+        assert ("Init", 0) in via_modes
+
+    def test_motion_command_sets_ptp_lin_or_circ(self, monkeypatch: Any) -> None:
+        robot = FakeRobot()
+        types: list[int] = []
+        monkeypatch.setattr(
+            "mbolp.actions.apply.create_named_operation",
+            lambda *_args: SimpleNamespace(name="OP"),
+        )
+        monkeypatch.setattr("mbolp.actions.apply.set_via_mode", lambda *_args: None)
+        monkeypatch.setattr(
+            "mbolp.actions.apply.ensure_robot_motion",
+            lambda *_args, **_kwargs: SimpleNamespace(name="RobotMotion"),
+        )
+        monkeypatch.setattr(
+            "mbolp.actions.apply.ensure_generic_action",
+            lambda *_args: SimpleNamespace(name="A", parameters=FakeParameters()),
+        )
+        monkeypatch.setattr(
+            "mbolp.actions.apply._set_motion_type",
+            lambda _motion, motion_type: types.append(motion_type),
+        )
+        writer = V5ActionCatalogWriter(robot, motion_tag=FakeTag("T1"))
+        action = PlannedAction(
+            name="Move",
+            action_type="DoubleMoveMechanism",
+            proc="131",
+            olp_info="OLPMoveAction",
+        )
+        task = FakeTask("T")
+        writer._apply_operation(
+            task,
+            PlannedOperation(
+                name="Key_PTP",
+                action=action,
+                needs_robot_motion=True,
+                is_lin_motion=False,
+            ),
+            FakeTag("T1"),
+        )
+        writer._apply_operation(
+            task,
+            PlannedOperation(
+                name="Key_LIN",
+                action=action,
+                needs_robot_motion=True,
+                is_lin_motion=True,
+            ),
+            FakeTag("T1"),
+        )
+        writer._apply_operation(
+            task,
+            PlannedOperation(
+                name="Key_CIRC",
+                action=action,
+                needs_robot_motion=True,
+                is_circ_motion=True,
+            ),
+            FakeTag("T1"),
+        )
+        assert types == [JOINT_MOVE, LINEAR_MOVE, CIRCULAR_MOVE]
+
+    def test_home_joint_values_use_reachable_ready_pose(self) -> None:
+        writer = V5ActionCatalogWriter(FakeRobot())
+        joints = writer._home_joint_values()
+        assert joints == [
+            math.radians(value) for value in REACHABLE_JOINT_DEGREES
+        ]
+        assert math.degrees(joints[1]) == pytest.approx(-90.0)
+        assert math.degrees(joints[2]) == pytest.approx(90.0)
+
+    def test_reachable_joints_pad_extra_dofs(self) -> None:
+        robot = FakeRobot()
+        robot.get_joint_values = lambda: [0.0] * 7  # type: ignore[method-assign]
+        joints = reachable_joint_radians(robot)
+        assert len(joints) == 7
+        assert joints[:6] == [
+            math.radians(value) for value in REACHABLE_JOINT_DEGREES
+        ]
+        assert joints[6] == 0.0
+
+    def test_ptp_process_motion_gets_reachable_joint_target(
+        self, monkeypatch: Any
+    ) -> None:
+        types: list[int] = []
+        joint_targets: list[list[float]] = []
+        monkeypatch.setattr(
+            "mbolp.actions.apply.create_named_operation",
+            lambda *_args: SimpleNamespace(name="OP"),
+        )
+        monkeypatch.setattr("mbolp.actions.apply.set_via_mode", lambda *_args: None)
+        monkeypatch.setattr(
+            "mbolp.actions.apply.ensure_robot_motion",
+            lambda *_args, **_kwargs: SimpleNamespace(name="RobotMotion"),
+        )
+        monkeypatch.setattr(
+            "mbolp.actions.apply.ensure_generic_action",
+            lambda *_args: SimpleNamespace(name="A", parameters=FakeParameters()),
+        )
+        monkeypatch.setattr(
+            "mbolp.actions.apply._set_motion_type",
+            lambda _motion, motion_type: types.append(motion_type),
+        )
+        monkeypatch.setattr(
+            "mbolp.actions.apply.RobotMotionProfileEditor.apply_joint_target",
+            lambda _motion, settings: joint_targets.append(list(settings.joint_values)),
+        )
+        writer = V5ActionCatalogWriter(FakeRobot(), motion_tag=FakeTag("T1"))
+        action = PlannedAction(
+            name="Move",
+            action_type="DoubleMoveMechanism",
+            proc="131",
+            olp_info="OLPMoveAction",
+        )
+        writer._apply_operation(
+            FakeTask("T"),
+            PlannedOperation(
+                name="Key_PTP",
+                action=action,
+                needs_robot_motion=True,
+            ),
+            FakeTag("T1"),
+        )
+        writer._apply_operation(
+            FakeTask("T"),
+            PlannedOperation(
+                name="Key_LIN",
+                action=action,
+                needs_robot_motion=True,
+                is_lin_motion=True,
+            ),
+            FakeTag("T1"),
+        )
+        assert types == [JOINT_MOVE, LINEAR_MOVE]
+        assert joint_targets == [reachable_joint_radians()]
+
+    def test_cartesian_from_motion_converts_metres_to_mm(
+        self, monkeypatch: Any
+    ) -> None:
+        monkeypatch.setattr(
+            "mbolp.actions.apply.call_out_doubles",
+            lambda *_args, **_kwargs: [1.2, 0.0, 1.5, 0.0, 0.0, 0.0],
+        )
+        pose = cartesian_pose_from_motion(SimpleNamespace())
+        assert pose is not None
+        assert pose.px == pytest.approx(1200.0)
+        assert pose.pz == pytest.approx(1500.0)
+
+    def test_reachable_cartesian_pose_uses_workspace_fallback(self) -> None:
+        pose = reachable_cartesian_pose(FakeRobot())
+        assert pose.px == VIA_FALLBACK_X_MM
+        assert pose.pz == VIA_FALLBACK_Z_MM
+
+    def test_via_off_offsets_along_x(self) -> None:
+        base = Pose(px=100.0, py=20.0, pz=300.0)
+        off = offset_pose(base, VIA_OFFSET_MM, 0.0, 0.0)
+        assert off.px == 300.0
+        assert off.py == 20.0
+        assert off.pz == 300.0
+
+    def test_via_cartesian_pose_offsets_process_tag(self) -> None:
+        tag = SimpleNamespace(get_world_pose=lambda: Pose(px=10.0, py=20.0, pz=30.0))
+        pose = _via_cartesian_pose(tag, VIA_OFFSET_MM)  # type: ignore[arg-type]
+        assert pose.px == 10.0
+        assert pose.py == 20.0
+        assert pose.pz == 230.0
+
+    def test_via_cartesian_pose_uses_reachable_fallback_at_origin(self) -> None:
+        tag = SimpleNamespace(get_world_pose=lambda: Pose())
+        pose = _via_cartesian_pose(tag, VIA_OFFSET_MM)  # type: ignore[arg-type]
+        assert pose.px == VIA_FALLBACK_X_MM
+        assert pose.pz == VIA_FALLBACK_Z_MM + VIA_OFFSET_MM
+
+    def test_complete_program_creates_tags_for_delay_tasks(
+        self, monkeypatch: Any
+    ) -> None:
+        action = PlannedAction(
+            name="Init",
+            action_type="Delay",
+            proc="K410",
+            olp_info="OLPAction",
+        )
+        idle = PlannedTask(
+            name="K410",
+            proc="K410",
+            display_name=None,
+            source_path=None,
+            operations=(
+                PlannedOperation(name="Init", action=action, needs_robot_motion=False),
+            ),
+        )
+        group = FakeGroup(DEFAULT_TAG_GROUP)
+        monkeypatch.setattr(
+            "mbolp.actions.apply._catalog_tag_group",
+            lambda *_args, **_kwargs: group,
+        )
+        monkeypatch.setattr("mbolp.actions.apply.set_tag_proc", lambda *_a, **_k: None)
+        writer = V5ActionCatalogWriter(FakeRobot(), complete_program=True)
+        tags = writer._motion_tags_by_proc((idle,))
+        assert list(tags) == ["K410"]
+        assert tags["K410"].name == "K410"
 
     def test_records_operation_errors_and_continues(self, monkeypatch: Any) -> None:
         robot = FakeRobot()
@@ -489,9 +845,7 @@ class TestWriter:
         )
         result = V5ActionCatalogWriter(
             robot, existing_task=ExistingTaskAction.KEEP
-        ).apply(
-            plan
-        )  # type: ignore[arg-type]
+        ).apply(plan)  # type: ignore[arg-type]
         assert result.ok
         assert robot.deleted == []
         assert robot.tasks["C110"] is existing
@@ -530,9 +884,7 @@ class TestWriter:
         )
         result = V5ActionCatalogWriter(
             robot, existing_task=ExistingTaskAction.DELETE_TASK
-        ).apply(
-            plan
-        )  # type: ignore[arg-type]
+        ).apply(plan)  # type: ignore[arg-type]
         assert result.ok
         assert robot.deleted == []
 
@@ -541,9 +893,7 @@ class TestWriter:
         robot.try_get_task = None  # type: ignore[assignment]
         result = V5ActionCatalogWriter(
             robot, existing_task=ExistingTaskAction.DELETE_TASK
-        ).apply(
-            plan
-        )  # type: ignore[arg-type]
+        ).apply(plan)  # type: ignore[arg-type]
         assert result.ok
         assert robot.deleted == ["C110"]
 
@@ -552,9 +902,7 @@ class TestWriter:
         robot.delete_robot_task = None  # type: ignore[assignment]
         result = V5ActionCatalogWriter(
             robot, existing_task=ExistingTaskAction.DELETE_TASK
-        ).apply(
-            plan
-        )  # type: ignore[arg-type]
+        ).apply(plan)  # type: ignore[arg-type]
         assert result.ok
         assert "C110" in robot.tasks
 
@@ -662,9 +1010,7 @@ class TestWriter:
         )
         result = V5ActionCatalogWriter(
             robot, existing_task=ExistingTaskAction.DELETE_TASK
-        ).apply(
-            plan
-        )  # type: ignore[arg-type]
+        ).apply(plan)  # type: ignore[arg-type]
         assert result.ok
         assert robot.deleted == []
         assert "C110" in robot.tasks

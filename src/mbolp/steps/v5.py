@@ -166,8 +166,9 @@ def create_nonprocess_actions(
 ) -> NonProcessResult:
     """Optional: create one V5 RobotTask per non-process UserTech XML.
 
-    Each teachable inline form (``InlineForm`` or ``MotionInlineForm``)
-    becomes one operation plus generic action. Packages or XML files
+    Each teachable inline form (``InlineForm``, ``MotionInlineForm``, or
+    ``CustomMotionInlineForm``) becomes one operation plus generic action.
+    Packages or XML files
     whose names contain a ``NoDelivery`` token, and XML files without
     teachable forms, are skipped.
     An empty plan does not attach to DELMIA.

@@ -202,8 +202,12 @@ Do not commit DailyBundle KOPs or generated XML.
 For each `Technology#*.xml` file:
 
 - one RobotTask named after the PROC code
-- one operation per `ActionCommand`, named exactly as the command `Name`
-  (including `#`)
+- a runnable program inside that task:
+  `HOME` (joint target from the robot HOME position, or current joints),
+  `ViaTo` (cartesian tag, approach), the process operations, `ViaOff`
+  (cartesian tag, retract), then `HOME` again with the same joints
+- one process operation per `ActionCommand`, named exactly as the command
+  `Name` (including `#`)
 - one generic action with that same name as a child of the operation (the
   Delay action itself is kept; no extra `DelayActivity` in front of it),
   with string parameters
@@ -211,20 +215,22 @@ For each `Technology#*.xml` file:
   (`OLPMoveAction` or `OLPAction`), and `ActionIcon` from the ERTC `icon`
   attribute when it is set
 
-Motion commands (`OLPInfo=OLPMoveAction` or `ActionType=DoubleMoveMechanism`)
-also get a RobotMotion that targets a catalog tag in the document TagList.
-That tag is named after the process code and has a `PROC` attribute with
-the same value. Every RobotMotion is assigned tool and base number 1
-(`TOOL1` / `BASE1`). LIN actions (names such as `Key_LIN_SPOT`,
-`LIN_MB_CL_Process`, `WeldLIN`) also get MotionType LIN and a cartesian
-`m/s` motion profile.
+Delay and Trace commands stay action-only. Motion commands
+(`OLPInfo=OLPMoveAction` or `ActionType=DoubleMoveMechanism`) also get a
+RobotMotion that targets a catalog tag in the document TagList. That tag is
+named after the process code and has a `PROC` attribute with the same value.
+The motion type is PTP (joint), LIN, or CIRC from the command name
+(`Key_PTP_SPOT`, `LIN_MB_CL_Process`, `ArcMoveCIRC`). Every RobotMotion,
+including HOME and ViaPoints, is assigned tool and base number 1
+(`TOOL1` / `BASE1`). LIN and CIRC also get a cartesian `m/s` motion profile.
 
 For each non-process UserTech XML (no ProcessCode in MasterConfig, and not
 a `NoDelivery` package or XML name):
 
 - one RobotTask named after the XML file stem (PROC is that stem)
 - one operation and generic action per teachable inline form
-  (`InlineForm` or `MotionInlineForm`; scope forms are skipped)
+  (`InlineForm`, `MotionInlineForm`, or `CustomMotionInlineForm`;
+  scope forms are skipped)
 - action names are `{Application.Key}.{teach-pendant Name}`
 - motion forms get a RobotMotion (`OLPMoveAction`); plain forms are Delay
   (`OLPAction`)

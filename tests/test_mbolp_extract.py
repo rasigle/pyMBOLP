@@ -162,9 +162,27 @@ class TestExtractUsertech:
                 "UserTech/StatementDescription.xml": NO_INLINE_XML,
             },
         )
+        config = tmp_path / "MasterConfig.json"
+        config.write_text(
+            json.dumps(
+                {
+                    "KopExtractionSettings": {
+                        "IncludeUserXmlWithoutInlineCommands": False,
+                    },
+                    "UserTechs": {
+                        "MB_Clinching": {"ProcessCodes": ["C110"]},
+                    },
+                    "Processes": {
+                        "C110": {"TechnologyCode": "CL"},
+                    },
+                    "KukaUserTechSorting": {"MBMatch": ["MB_"]},
+                }
+            ),
+            encoding="utf-8",
+        )
         out = tmp_path / "UserTechs"
         sorted_out = tmp_path / "SortedUserTechs"
-        extract_usertech(kops, out, sorted_output=sorted_out)
+        extract_usertech(kops, out, sorted_output=sorted_out, config=config)
         assert (
             out
             / "KSS9-MercedesPackages"

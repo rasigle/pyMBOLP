@@ -6,6 +6,12 @@ All notable changes to the `pyMBOLP` project are recorded here.
 
 ### Added
 
+- Process RobotTasks are written as a runnable program: `HOME` (joint target),
+  `ViaTo` (cartesian approach), the process operations, `ViaOff` (cartesian
+  retract), then `HOME` again with the same joints. Motion commands get an
+  explicit PTP, LIN, or CIRC RobotMotion. Every RobotMotion sets tool and base
+  profile 1.
+
 - `InputData.MbolpVersion` (`4.2`) is the global MBOLP version. Omitted work folders are created under `MBOLP_V4.2/` instead of `work/`. `MBOLPTargetPath` and `DefaultFolders` paths may use `{MbolpVersion}` and `{MbolpFolder}`. `{MbolpVersion}` in Technology XML comments uses this value.
 - Optional `Settings.TechnologyConversion.Comment` writes an XML comment as the first child of `<Root>` in each generated `Technology#*.xml`. The template supports placeholders such as `{Date}`, `{DailyBundle}`, `{MbolpVersion}`, `{ToolName}`, `{ToolVersion}`, `{ProcessCode}`. Override values with `CommentValues` or `Comment.Values`. `{Date:%d.%m.%Y}` sets an inline date format (`CommentDateFormat` default `%Y.%m.%d`). Example: `<!-- 2026.12.17 / DailyBundle_2026.12.16 / MB_OLP V4.2 / MB_Tech_Tool_1.0.1 -->`.
 - Name process RobotTasks with `Settings.V5Actions.TaskName` (default `{TagGroupName}_{TechnologyCode}`). Placeholders: `{TagGroupName}`/`{TagGroup}`, `{TechnologyCode}`/`{TK}`, `{ProcessCode}`/`{Proc}`.
@@ -14,6 +20,10 @@ All notable changes to the `pyMBOLP` project are recorded here.
 - `Settings.Build.Clean` and CLI `--clean` / `--no-clean` remove work folders and `InputData.MBOLPTargetPath` before `build`. On `run`, `--clean` removes only the output folders of the named steps.
 
 ### Changed
+
+- V5 planning and UserTech summaries include `CustomMotionInlineForm` as a
+  teachable motion (`OLPMoveAction` / `DoubleMoveMechanism`). Scope forms
+  are still skipped.
 
 #### Configuration (`MasterConfig.json`)
 

@@ -65,10 +65,14 @@ def create_actions(
     *,
     session: Any | None = None,
     existing_task: ExistingTaskAction | str = ExistingTaskAction.KEEP,
+    complete_program: bool = False,
 ) -> ApplyResult:
     """Create the planned tasks, operations, and actions on ``robot``."""
     result = V5ActionCatalogWriter(
-        robot, session=session, existing_task=existing_task
+        robot,
+        session=session,
+        existing_task=existing_task,
+        complete_program=complete_program,
     ).apply(tasks)
     logger.info(
         "Created %s task(s), %s operation(s), %s action(s), %s motion(s) on '%s'.",
@@ -88,6 +92,7 @@ def actions_for_planned_tasks(
     tasks: tuple[PlannedTask, ...] | list[PlannedTask],
     *,
     existing_task: ExistingTaskAction | str = ExistingTaskAction.KEEP,
+    complete_program: bool = False,
 ) -> ApplyResult:
     """Attach to V5, select a robot, and create the planned action catalog."""
     planned = tuple(tasks)
@@ -102,7 +107,13 @@ def actions_for_planned_tasks(
     if robot is None:
         raise RuntimeError("No robot selected.")
 
-    return create_actions(robot, planned, session=session, existing_task=existing_task)
+    return create_actions(
+        robot,
+        planned,
+        session=session,
+        existing_task=existing_task,
+        complete_program=complete_program,
+    )
 
 
 def actions_for_technology_xmls(
@@ -123,7 +134,9 @@ def actions_for_technology_xmls(
     )
     if not tasks:
         raise RuntimeError(f"No ERTC technology files found in {folder}.")
-    return actions_for_planned_tasks(tasks, existing_task=existing_task)
+    return actions_for_planned_tasks(
+        tasks, existing_task=existing_task, complete_program=True
+    )
 
 
 def download_planned_tasks(

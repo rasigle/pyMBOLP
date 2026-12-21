@@ -52,6 +52,7 @@ class TestWriteAndRun:
                 captured["robot"] = robot
                 captured["session"] = kwargs.get("session")
                 captured["existing_task"] = kwargs.get("existing_task")
+                captured["complete_program"] = kwargs.get("complete_program")
 
             def apply(self, tasks: Any) -> SimpleNamespace:
                 captured["tasks"] = tasks
@@ -86,6 +87,7 @@ class TestWriteAndRun:
         assert captured["tasks"] is plan
         assert captured["session"] is None
         assert captured["existing_task"].value == "keep"
+        assert captured["complete_program"] is False
         assert result.tasks == 1
 
     def test_write_catalog_forwards_existing_task(self, monkeypatch: Any) -> None:
@@ -164,6 +166,27 @@ class TestWriteAndRun:
         monkeypatch.setattr("mbolp.actions.catalog.create_actions", fake_write)
         actions_for_technology_xmls(tmp_path, existing_task="clear-operations")
         assert captured["existing_task"] == "clear-operations"
+
+    def test_process_catalog_writes_a_complete_program(
+        self, tmp_path: Path, monkeypatch: Any
+    ) -> None:
+        (tmp_path / "Technology#K410.xml").write_text(GLUE_XML, encoding="utf-8")
+        captured: dict[str, Any] = {}
+        monkeypatch.setattr("mbolp.actions.catalog.try_attach", lambda: object())
+        monkeypatch.setattr(
+            "mbolp.actions.catalog.select_robot",
+            lambda _session: SimpleNamespace(name="R1"),
+        )
+
+        def fake_write(_robot: Any, tasks: Any, **kwargs: Any) -> SimpleNamespace:
+            captured["complete_program"] = kwargs.get("complete_program")
+            return SimpleNamespace(
+                tasks=len(tasks), operations=1, actions=1, motions=0, errors=[]
+            )
+
+        monkeypatch.setattr("mbolp.actions.catalog.create_actions", fake_write)
+        actions_for_technology_xmls(tmp_path)
+        assert captured["complete_program"] is True
 
     def test_run_catalog_requires_v5(self, tmp_path: Path, monkeypatch: Any) -> None:
         (tmp_path / "Technology#K410.xml").write_text(GLUE_XML, encoding="utf-8")

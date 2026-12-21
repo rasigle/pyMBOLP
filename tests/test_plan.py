@@ -11,6 +11,7 @@ from pymercedes.mb_olp.ertc_proc_xml import (
 from mbolp.actions.plan import (
     ACTION_VERSION,
     format_process_task_name,
+    is_circ_action_name,
     is_lin_action_name,
     plan_config,
     plan_from_repository,
@@ -19,6 +20,10 @@ from mbolp.actions.plan import (
     tech_xmls_from_directory,
 )
 from mbolp.config import load_master_config
+from mbolp.report.summaries import summarize_usertech_xml
+
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+_MASTER_CONFIG = _REPO_ROOT / "config" / "MasterConfig.json"
 
 SPOT_XML = """\
 <?xml version="1.0" encoding="utf-8"?>
@@ -93,6 +98,7 @@ class TestPlanConfig:
         assert ptp.name == "ServoGunExternal.Key_PTP_SPOT"
         assert ptp.needs_robot_motion is True
         assert ptp.is_lin_motion is False
+        assert ptp.is_circ_motion is False
         assert ptp.action.name == "ServoGunExternal.Key_PTP_SPOT"
         assert ptp.action.action_type == "DoubleMoveMechanism"
         assert ptp.action.proc == "212"
@@ -105,6 +111,7 @@ class TestPlanConfig:
         assert lin.name == "ServoGunExternal.Key_LIN_SPOT"
         assert lin.needs_robot_motion is True
         assert lin.is_lin_motion is True
+        assert lin.is_circ_motion is False
 
     def test_glue_delay_and_trace_do_not_create_motion(self, tmp_path: Path) -> None:
         path = _write_tech(tmp_path, "K410", GLUE_XML)
@@ -164,6 +171,28 @@ class TestPlanConfig:
         assert task.operations[0].name == name
         assert task.operations[0].action.name == name
         assert task.operations[0].is_lin_motion is True
+        assert task.operations[0].is_circ_motion is False
+
+    def test_circ_motion_command(self, tmp_path: Path) -> None:
+        xml = """\
+<?xml version="1.0" encoding="utf-8"?>
+<Root>
+	<TagGroupTechnolegies>
+		<TagGroupTechnology Name="131">ArcSeam</TagGroupTechnology>
+	</TagGroupTechnolegies>
+	<ActionConfiguration>
+		<Action PROC="131" TK="ARC">
+			<ActionCommand Name="ArcSeamStatement.keyIlfTyp_ArcMoveCIRC" ActionType="DoubleMoveMechanism" OLPInfo="OLPMoveAction" InlineForm="keyIlfTyp_ArcMoveCIRC"/>
+		</Action>
+	</ActionConfiguration>
+</Root>
+"""
+        path = _write_tech(tmp_path, "131", xml)
+        task = plan_config(ErtcTechnologyConfig.read_from_file(path))
+        circ = task.operations[0]
+        assert circ.needs_robot_motion is True
+        assert circ.is_circ_motion is True
+        assert circ.is_lin_motion is False
 
 
 class TestPlanFromRepository:
@@ -252,6 +281,75 @@ class TestPlanUserTechXml:
         assert move.action.action_type == "DoubleMoveMechanism"
         assert move.action.olp_info == "OLPMoveAction"
 
+    def test_custom_motion_inline_form_is_a_move_action(self, tmp_path: Path) -> None:
+        path = tmp_path / "ArcSeam.xml"
+        path.write_text(
+            """<?xml version="1.0" encoding="utf-8"?>
+<KukaTechConfiguration Name="ArcSeam" Version="5.3.0.108">
+  <Application Key="ArcSeamStatement" Name="ArcSeam">
+    <Inlineforms>
+      <ScopeInlineForm Key="ArcSeam" Name="SEAM">
+        <InlineFormRef Key="ArcOn" />
+      </ScopeInlineForm>
+      <CustomMotionInlineForm Key="ArcOn" Name="ArcOn" DisplayText="ArcOn LIN">
+        <ParameterRef Key="pMotionArcOn" />
+      </CustomMotionInlineForm>
+      <InlineForm Key="ArcSwitch" Name="ArcSwitch" DisplayText="ArcSwi" />
+    </Inlineforms>
+  </Application>
+</KukaTechConfiguration>
+""",
+            encoding="utf-8",
+        )
+        task = plan_usertech_xml(path)
+        assert task is not None
+        assert [op.name for op in task.operations] == [
+            "ArcSeamStatement.ArcOn",
+            "ArcSeamStatement.ArcSwitch",
+        ]
+        arc_on = task.operations[0]
+        assert arc_on.needs_robot_motion is True
+        assert arc_on.is_lin_motion is True
+        assert arc_on.action.action_type == "DoubleMoveMechanism"
+        assert arc_on.action.olp_info == "OLPMoveAction"
+        switch = task.operations[1]
+        assert switch.needs_robot_motion is False
+        assert switch.action.action_type == "Delay"
+
+    def test_custom_motion_summary_row_is_a_move_command(self, tmp_path: Path) -> None:
+        path = tmp_path / "ArcSeam.xml"
+        path.write_text(
+            """<?xml version="1.0" encoding="utf-8"?>
+<KukaTechConfiguration Name="ArcSeam" Version="5.3.0.108">
+  <Application Key="ArcSeamStatement" Name="ArcSeam">
+    <Inlineforms>
+      <ScopeInlineForm Key="ArcSeam" Name="SEAM">
+        <InlineFormRef Key="ArcOn" />
+      </ScopeInlineForm>
+      <CustomMotionInlineForm Key="ArcOn" Name="ArcOn" DisplayText="ArcOn LIN">
+        <ParameterRef Key="pMotionArcOn" />
+      </CustomMotionInlineForm>
+      <InlineForm Key="ArcSwitch" Name="ArcSwitch" DisplayText="ArcSwi" />
+    </Inlineforms>
+  </Application>
+</KukaTechConfiguration>
+""",
+            encoding="utf-8",
+        )
+        summary = summarize_usertech_xml(path)
+        assert [row.name for row in summary.commands] == [
+            "ArcSeamStatement.ArcOn",
+            "ArcSeamStatement.ArcSwitch",
+        ]
+        arc_on = summary.commands[0]
+        assert arc_on.form_kind == "CustomMotionInlineForm"
+        assert arc_on.action_type == "DoubleMoveMechanism"
+        assert arc_on.olp_info == "OLPMoveAction"
+        assert arc_on.key == "ArcOn"
+        switch = summary.commands[1]
+        assert switch.form_kind == "InlineForm"
+        assert switch.action_type == "Delay"
+
     def test_skips_non_tech_package(self, tmp_path: Path) -> None:
         path = tmp_path / "other.xml"
         path.write_text("<a/>", encoding="utf-8")
@@ -266,7 +364,7 @@ class TestProcessTaskName:
 
     def test_pattern_from_processes_mapping(self, tmp_path: Path) -> None:
         path = _write_tech(tmp_path, "212", SPOT_XML)
-        maps = load_master_config(Path("config/MasterConfig.json"))
+        maps = load_master_config(_MASTER_CONFIG)
         task = plan_config(ErtcTechnologyConfig.read_from_file(path), maps=maps)
         assert task.name == "Spotweld_SWP"
 
@@ -312,3 +410,17 @@ class TestIsLinActionName:
         assert is_lin_action_name("MB_Clinching.GEN2_MAGFILL") is False
         assert is_lin_action_name("Clinching") is False
         assert is_lin_action_name("") is False
+        assert is_lin_action_name("ArcSeamStatement#keyIlfTyp_ArcMoveCIRC") is False
+
+
+class TestIsCircActionName:
+    def test_circ_tokens_and_suffixes(self) -> None:
+        assert is_circ_action_name("ArcSeamStatement.keyIlfTyp_ArcMoveCIRC")
+        assert is_circ_action_name("keyIlfTyp_ArcOffCIRC")
+        assert is_circ_action_name("CIRC_MB_Process")
+        assert is_circ_action_name("ArcMoveSCIRC")
+
+    def test_lin_and_ptp_are_not_circ(self) -> None:
+        assert is_circ_action_name("ServoGunExternal.Key_LIN_SPOT") is False
+        assert is_circ_action_name("Key_PTP_SPOT") is False
+        assert is_circ_action_name("") is False

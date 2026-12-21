@@ -226,6 +226,22 @@ class TestPaths:
         assert layout.root == tmp_path
         assert layout.config == repo_root() / "config" / "MasterConfig.json"
 
+    def test_load_master_config_relative_path_uses_checkout(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.chdir(tmp_path)
+        maps = load_master_config(Path("config/MasterConfig.json"))
+        assert any("C110" in row.procs for row in maps.rows)
+        settings = load_settings(Path("config/MasterConfig.json"))
+        assert settings.build.extract is True
+
+    def test_load_master_config_missing_absolute_path_raises(
+        self, tmp_path: Path
+    ) -> None:
+        missing = tmp_path / "config" / "MasterConfig.json"
+        with pytest.raises(FileNotFoundError, match="MasterConfig not found"):
+            load_master_config(missing)
+
     def test_layout_source_from_default_folders(self, tmp_path: Path) -> None:
         config_dir = tmp_path / "config"
         config_dir.mkdir()
@@ -305,8 +321,12 @@ class TestUserTechKey:
 
 
 class TestMasterConfig:
-    def test_pipeline_options_default_excludes_xml_without_inline(self) -> None:
-        options = load_pipeline_options()
+    def test_pipeline_options_default_excludes_xml_without_inline(
+        self, tmp_path: Path
+    ) -> None:
+        config = tmp_path / "MasterConfig.json"
+        config.write_text(json.dumps({"UserTechs": {}}), encoding="utf-8")
+        options = load_pipeline_options(config)
         assert options.include_user_xml_without_inline_commands is False
 
     def test_pipeline_options_read_kop_extraction_settings(
@@ -548,7 +568,7 @@ class TestMasterConfig:
         assert settings.v5_actions.existing_task == "keep"
         assert settings.v5_actions.task_name == "{TagGroupName}_{TechnologyCode}"
         assert settings.documentation.write_powerpoint is True
-        assert settings.kop_extraction.include_user_xml_without_inline_commands is False
+        assert settings.kop_extraction.include_user_xml_without_inline_commands is True
         assert settings.technology_conversion.require_process_code is True
         assert load_build_settings().steps == settings.build.steps
 
@@ -687,7 +707,7 @@ class TestMasterConfig:
         assert maps.icon_map["iiQKA.ServoGunExternalControl"] == "I_DNBIgpSpotWeld"
         lsr = next(row for row in maps.rows if row.procs == ["L524"])
         assert lsr.tk == "LAS"
-        assert lsr.kind == "point"
+        assert lsr.kind == "curve"
         assert lsr.tag_group_name == "RobScan"
         flow = next(row for row in maps.rows if row.procs == ["D110"])
         assert flow.red == 196

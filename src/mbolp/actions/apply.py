@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import logging
+import math
 from collections.abc import Sequence
 from contextlib import nullcontext
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from pyv5robotlib import Robot, V5Tag
-from pyv5robotlib.robot._com import COM_ERRORS
+from pyv5robotlib.core.pose import Pose
+from pyv5robotlib.robot._com import COM_ERRORS, try_set_name
 from pyv5robotlib.robot.generic_action import (
     ensure_generic_action as _ensure_generic_action,
 )
@@ -19,11 +21,14 @@ from pyv5robotlib.robot.motion import (
     DEFAULT_TOOL_NUMBER,
     LINEAR_MOVE,
     base_profile_candidates,
+    configure_robot_motion,
     ensure_robot_motion,
     pick_ms_motion_profile,
     pick_numbered_profile,
     tool_profile_candidates,
 )
+from pyv5robotlib.robot.motion_profile_editor import RobotMotionProfileEditor
+from pyv5robotlib.robot.motion_settings import V5RobotMotionSettings
 from pyv5robotlib.robot.parameters import set_string_parameter, set_tag_user_property
 from pyv5robotlib.robot.tag import active_document, first_tag_on_robot
 from pyv5robotlib.robot.tag_group import V5TagGroup
@@ -33,7 +38,13 @@ from pyv5robotlib.robot.task import (
     create_named_operation,
     set_via_mode,
 )
-from pyv5robotlib.utils.names import v5_name
+from pyv5robotlib.utils.com_out import (
+    call_out_dispatch,
+    call_out_doubles,
+    com_nothing,
+    raw_com,
+)
+from pyv5robotlib.utils.names import unique_name, v5_name
 
 from mbolp.actions.plan import PlannedAction, PlannedOperation, PlannedTask
 
@@ -41,13 +52,35 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_TAG_GROUP = "TechnologyTags"
 DEFAULT_TAG = "Technology"
+HOME_OPERATION_NAME = "HOME"
+VIA_TO_OPERATION_NAME = "ViaTo"
+VIA_OFF_OPERATION_NAME = "ViaOff"
+VIA_MODE_PROCESS = 0
+VIA_MODE_VIA = 1
+JOINT_MOVE = 0
+CIRCULAR_MOVE = 3
+VIA_OFFSET_MM = 200.0
+VIA_FALLBACK_X_MM = 800.0
+VIA_FALLBACK_Z_MM = 800.0
+# Typical 6-axis ready pose: A2 tucked, A3 up. DELMIA SetJointTarget uses radians.
+REACHABLE_JOINT_DEGREES = (0.0, -90.0, 90.0, 0.0, 0.0, 0.0)
+_METERS_TO_MM = 1000.0
+_CARTESIAN_METERS_LIMIT = 20.0
+_TCP_NAME_HINTS = ("tcp", "flange", "tool")
 _COM_ERRORS = COM_ERRORS
+_PLACE_ERRORS = (*COM_ERRORS, AttributeError, TypeError, RuntimeError, ValueError)
 
 __all__ = [
+    "CIRCULAR_MOVE",
     "DEFAULT_LIN_MOTION_PROFILE",
     "DEFAULT_TAG",
     "DEFAULT_TAG_GROUP",
+    "HOME_OPERATION_NAME",
+    "JOINT_MOVE",
     "LINEAR_MOVE",
+    "REACHABLE_JOINT_DEGREES",
+    "VIA_OFF_OPERATION_NAME",
+    "VIA_TO_OPERATION_NAME",
     "ApplyResult",
     "ExistingTaskAction",
     "V5ActionCatalogWriter",
@@ -58,6 +91,7 @@ __all__ = [
     "first_or_create_tag",
     "pick_ms_motion_profile",
     "pick_numbered_profile",
+    "reachable_joint_radians",
     "set_action_attributes",
     "set_string_parameter",
     "set_tag_proc",
@@ -92,6 +126,7 @@ class V5ActionCatalogWriter:
         existing_task: ExistingTaskAction | str = ExistingTaskAction.KEEP,
         tool_number: int = DEFAULT_TOOL_NUMBER,
         base_number: int = DEFAULT_BASE_NUMBER,
+        complete_program: bool = False,
     ) -> None:
         if robot is None:
             raise TypeError("robot must not be None")
@@ -101,6 +136,9 @@ class V5ActionCatalogWriter:
         self.existing_task = ExistingTaskAction.from_value(existing_task)
         self.tool_number = tool_number if tool_number >= 1 else DEFAULT_TOOL_NUMBER
         self.base_number = base_number if base_number >= 1 else DEFAULT_BASE_NUMBER
+        self.complete_program = complete_program
+        self._program_joints: list[float] = []
+        self._program_pose: Pose | None = None
 
     def apply(self, tasks: Sequence[PlannedTask]) -> ApplyResult:
         """Create tasks, operations, and generic actions on ``self.robot``."""
@@ -119,6 +157,12 @@ class V5ActionCatalogWriter:
             result.errors.append(message)
             return result
 
+        self._program_joints = self._home_joint_values()
+        self._program_pose = reachable_cartesian_pose(
+            self.robot, self._program_joints
+        )
+        if self.motion_tag is not None:
+            _place_tag_pose(self.motion_tag, self._program_pose)
         tags_by_proc = self._motion_tags_by_proc(tasks)
 
         with _quiet_refresh(self.robot):
@@ -144,12 +188,16 @@ class V5ActionCatalogWriter:
         for planned in tasks:
             if planned.proc in tags:
                 continue
-            if not any(op.needs_robot_motion for op in planned.operations):
+            needs_tag = self.complete_program or any(
+                op.needs_robot_motion for op in planned.operations
+            )
+            if not needs_tag:
                 continue
             if group is None:
                 group = _catalog_tag_group(self.robot, session=self.session)
                 document = active_document(self.robot, self.session)
             tag = _tag_in_catalog_group(group, planned.proc, document=document)
+            _place_tag_pose(tag, self._program_pose)
             tags[planned.proc] = tag
             logger.info(
                 "Using tag '%s' (PROC=%s) in group '%s' for motion operations.",
@@ -167,6 +215,39 @@ class V5ActionCatalogWriter:
     ) -> None:
         task = self._prepare_task(planned)
         result.tasks += 1
+        used_names = {operation.name for operation in planned.operations}
+        joints = list(self._program_joints or reachable_joint_radians(self.robot))
+        via_to: V5Tag | None = None
+        via_off: V5Tag | None = None
+        if self.complete_program:
+            home_motion = self._apply_program_step(
+                result,
+                planned.name,
+                HOME_OPERATION_NAME,
+                lambda: self._apply_home(task, used_names, joints),
+            )
+            pose = (
+                cartesian_pose_from_motion(home_motion)
+                or self._program_pose
+                or reachable_cartesian_pose(self.robot, joints)
+            )
+            self._program_pose = pose
+            if tag is not None:
+                _place_tag_pose(tag, pose)
+            try:
+                via_to, via_off = self._via_tags(planned, tag, pose)
+            except _COM_ERRORS as exc:
+                message = f"ViaPoint tags on task '{planned.name}': {exc}"
+                logger.exception(message)
+                result.errors.append(message)
+            self._apply_program_step(
+                result,
+                planned.name,
+                VIA_TO_OPERATION_NAME,
+                lambda: self._apply_via(
+                    task, used_names, VIA_TO_OPERATION_NAME, via_to
+                ),
+            )
         for operation in planned.operations:
             try:
                 self._apply_operation(task, operation, tag)
@@ -180,6 +261,21 @@ class V5ActionCatalogWriter:
                 )
                 logger.exception(message)
                 result.errors.append(message)
+        if self.complete_program:
+            self._apply_program_step(
+                result,
+                planned.name,
+                VIA_OFF_OPERATION_NAME,
+                lambda: self._apply_via(
+                    task, used_names, VIA_OFF_OPERATION_NAME, via_off
+                ),
+            )
+            self._apply_program_step(
+                result,
+                planned.name,
+                HOME_OPERATION_NAME,
+                lambda: self._apply_home(task, used_names, joints),
+            )
 
     def _prepare_task(self, planned: PlannedTask) -> Any:
         name = planned.name
@@ -218,7 +314,7 @@ class V5ActionCatalogWriter:
         tag: V5Tag | None,
     ) -> None:
         operation = create_named_operation(task, planned.name)
-        set_via_mode(operation, 0)
+        set_via_mode(operation, VIA_MODE_PROCESS)
         reference: Any = None
         if planned.needs_robot_motion:
             if tag is None:
@@ -226,16 +322,412 @@ class V5ActionCatalogWriter:
                     f"Motion operation '{planned.name}' needs a tag "
                     f"(robot '{self.robot.name}')."
                 )
+            cartesian = planned.is_lin_motion or planned.is_circ_motion
             reference = ensure_robot_motion(
                 operation,
                 tag,
                 robot=self.robot,
-                lin=planned.is_lin_motion,
+                lin=cartesian,
                 tool_number=self.tool_number,
                 base_number=self.base_number,
             )
+            motion_type = _process_motion_type(planned)
+            _set_motion_type(reference, motion_type)
+            if motion_type == JOINT_MOVE:
+                _apply_joint_target(reference, self._program_joints_or_default())
         action = ensure_generic_action(operation, planned.action, reference)
         set_action_attributes(action, planned.action)
+
+    def _apply_program_step(
+        self,
+        result: ApplyResult,
+        task_name: str,
+        step_name: str,
+        write: Any,
+    ) -> Any:
+        try:
+            created = write()
+            result.operations += 1
+            result.motions += 1
+            return created
+        except _COM_ERRORS as exc:
+            message = f"Operation '{step_name}' on task '{task_name}': {exc}"
+            logger.exception(message)
+            result.errors.append(message)
+            return None
+
+    def _program_joints_or_default(self) -> list[float]:
+        if self._program_joints:
+            return list(self._program_joints)
+        return reachable_joint_radians(self.robot)
+
+    def _apply_home(
+        self,
+        task: Any,
+        used_names: set[str],
+        joints: Sequence[float],
+    ) -> None:
+        name = unique_name(
+            (HOME_OPERATION_NAME,), used_names, fallback=HOME_OPERATION_NAME
+        )
+        operation = create_named_operation(task, name)
+        try_set_name(operation, HOME_OPERATION_NAME)
+        set_via_mode(operation, VIA_MODE_PROCESS)
+        motion = _get_or_create_motion(operation)
+        configure_robot_motion(
+            motion,
+            self.robot,
+            lin=False,
+            tool_number=self.tool_number,
+            base_number=self.base_number,
+        )
+        if joints:
+            _apply_joint_target(motion, joints)
+        else:
+            _set_motion_type(motion, JOINT_MOVE)
+            logger.warning(
+                "HOME on '%s' has no joint values; tool and base were still set.",
+                self.robot.name,
+            )
+        return motion
+
+    def _apply_via(
+        self,
+        task: Any,
+        used_names: set[str],
+        label: str,
+        tag: V5Tag | None,
+    ) -> None:
+        if tag is None:
+            raise RuntimeError(
+                f"ViaPoint '{label}' needs a cartesian tag (robot '{self.robot.name}')."
+            )
+        name = unique_name((label,), used_names, fallback=label)
+        operation = create_named_operation(task, name)
+        set_via_mode(operation, VIA_MODE_VIA)
+        ensure_robot_motion(
+            operation,
+            tag,
+            robot=self.robot,
+            lin=True,
+            tool_number=self.tool_number,
+            base_number=self.base_number,
+        )
+
+    def _home_joint_values(self) -> list[float]:
+        joints = reachable_joint_radians(self.robot)
+        logger.info(
+            "Using reachable HOME joints (%s DOF, 0/-90/90/0/0/0 deg) on '%s'.",
+            len(joints),
+            self.robot.name,
+        )
+        return joints
+
+    def _via_tags(
+        self,
+        planned: PlannedTask,
+        process_tag: V5Tag | None,
+        pose: Pose | None = None,
+    ) -> tuple[V5Tag | None, V5Tag | None]:
+        group = None
+        document = None
+        tag = process_tag
+        if tag is None:
+            group = _catalog_tag_group(self.robot, session=self.session)
+            document = active_document(self.robot, self.session)
+            tag = _tag_in_catalog_group(group, planned.proc, document=document)
+        if group is None:
+            group = _catalog_tag_group(self.robot, session=self.session)
+        stem = v5_name(tag.name, fallback=DEFAULT_TAG).replace("-", "")
+        via_to = group.ensure_tag(f"{stem}_ViaTo")
+        via_off = group.ensure_tag(f"{stem}_ViaOff")
+        base = pose or process_cartesian_pose(tag)
+        _place_tag_pose(via_to, offset_pose(base, 0.0, 0.0, VIA_OFFSET_MM))
+        _place_tag_pose(via_off, offset_pose(base, VIA_OFFSET_MM, 0.0, 0.0))
+        logger.info(
+            "ViaPoints '%s' and '%s' use cartesian tags offset from '%s'.",
+            via_to.name,
+            via_off.name,
+            tag.name,
+        )
+        return via_to, via_off
+
+
+def _process_motion_type(planned: PlannedOperation) -> int:
+    if planned.is_circ_motion:
+        return CIRCULAR_MOVE
+    if planned.is_lin_motion:
+        return LINEAR_MOVE
+    return JOINT_MOVE
+
+
+def _set_motion_type(motion: Any, motion_type: int) -> None:
+    try:
+        setter = getattr(motion, "set_motion_type", None)
+        if callable(setter):
+            setter(motion_type)
+            return
+        com = raw_com(motion)
+        raw_setter = getattr(com, "SetMotionType", None)
+        if callable(raw_setter):
+            raw_setter(motion_type)
+            return
+        raise AttributeError("SetMotionType")
+    except _COM_ERRORS as exc:
+        logger.warning(
+            "DELMIA could not set motion type %s on RobotMotion: %s",
+            motion_type,
+            exc,
+        )
+
+
+def _get_or_create_motion(operation: Any) -> Any:
+    motion_com = None
+    try:
+        motion_com = call_out_dispatch(operation, "GetRobotMotion")
+    except _COM_ERRORS:
+        motion_com = None
+    if motion_com is None:
+        try:
+            motion_com = call_out_dispatch(
+                operation, "CreateRobotMotion", com_nothing(), True
+            )
+        except _COM_ERRORS as exc:
+            raise RuntimeError(
+                f"DELMIA could not create a robot motion on operation "
+                f"'{getattr(operation, 'name', '')}': {exc}"
+            ) from exc
+    if motion_com is None:
+        raise RuntimeError(
+            f"DELMIA returned no robot motion on operation "
+            f"'{getattr(operation, 'name', '')}'."
+        )
+    from pyv5.interfaces.dnb_igp_setup.robot_motion import RobotMotion as ComRobotMotion
+
+    return ComRobotMotion(motion_com)
+
+
+def reachable_joint_radians(robot: Any | None = None) -> list[float]:
+    """Joint target for a reachable 6-axis home: 0, -90, 90, 0, 0, 0 degrees.
+
+    Extra robot DOFs (rail, and so on) are padded with 0.
+    """
+    joints = [math.radians(value) for value in REACHABLE_JOINT_DEGREES]
+    extra = _robot_dof_count(robot) - len(joints)
+    if extra > 0:
+        joints.extend(0.0 for _ in range(extra))
+    return joints
+
+
+def reachable_cartesian_pose(
+    robot: Any | None,
+    joints: Sequence[float] | None = None,
+) -> Pose:
+    """Cartesian TCP for ``joints``, or a workspace point in front of the robot."""
+    values = list(joints) if joints else reachable_joint_radians(robot)
+    posed = _tcp_pose_at_joints(robot, values)
+    if posed is not None and not _is_origin_pose(posed):
+        return posed
+    base = _robot_world_pose(robot)
+    if base is not None and not _is_origin_pose(base):
+        return offset_pose(base, VIA_FALLBACK_X_MM, 0.0, VIA_FALLBACK_Z_MM)
+    return Pose(px=VIA_FALLBACK_X_MM, py=0.0, pz=VIA_FALLBACK_Z_MM)
+
+
+def cartesian_pose_from_motion(motion: Any) -> Pose | None:
+    """Read XYZ+YPR from a RobotMotion after its joint target is set."""
+    if motion is None:
+        return None
+    try:
+        values = call_out_doubles(motion, "GetCartesianTarget", size=6)
+    except _PLACE_ERRORS:
+        values = []
+    if len(values) < 3:
+        return None
+    x, y, z = float(values[0]), float(values[1]), float(values[2])
+    if max(abs(x), abs(y), abs(z)) < _CARTESIAN_METERS_LIMIT:
+        x *= _METERS_TO_MM
+        y *= _METERS_TO_MM
+        z *= _METERS_TO_MM
+    if x == 0.0 and y == 0.0 and z == 0.0:
+        return None
+    yaw = float(values[3]) if len(values) > 3 else 0.0
+    pitch = float(values[4]) if len(values) > 4 else 0.0
+    roll = float(values[5]) if len(values) > 5 else 0.0
+    return Pose.from_xyz_ypr(x, y, z, yaw, pitch, roll)
+
+
+def process_cartesian_pose(process_tag: V5Tag) -> Pose:
+    """World pose of ``process_tag``, or a reachable fallback at the origin."""
+    try:
+        pose = process_tag.get_world_pose()
+    except _PLACE_ERRORS:
+        pose = None
+    if pose is None or _is_origin_pose(pose):
+        return Pose(px=VIA_FALLBACK_X_MM, py=0.0, pz=VIA_FALLBACK_Z_MM)
+    return pose
+
+
+def offset_pose(pose: Pose, dx_mm: float, dy_mm: float, dz_mm: float) -> Pose:
+    """Translate ``pose`` in world millimetres, keeping orientation."""
+    return replace(pose, px=pose.px + dx_mm, py=pose.py + dy_mm, pz=pose.pz + dz_mm)
+
+
+def _via_cartesian_pose(process_tag: V5Tag, offset_mm: float) -> Pose:
+    return offset_pose(process_cartesian_pose(process_tag), 0.0, 0.0, offset_mm)
+
+
+def _place_tag_pose(tag: V5Tag | None, pose: Pose | None) -> None:
+    if tag is None or pose is None:
+        return
+    setter = getattr(tag, "set_world_pose", None)
+    if not callable(setter):
+        return
+    try:
+        setter(pose)
+    except _PLACE_ERRORS as exc:
+        logger.warning(
+            "Could not place tag '%s' at a reachable cartesian target: %s",
+            getattr(tag, "name", ""),
+            exc,
+        )
+
+
+def _apply_joint_target(motion: Any, joints: Sequence[float]) -> None:
+    if motion is None or not joints:
+        return
+    settings = V5RobotMotionSettings()
+    settings.joint_values = list(joints)
+    try:
+        RobotMotionProfileEditor.apply_joint_target(motion, settings)
+    except _PLACE_ERRORS as exc:
+        logger.warning(
+            "DELMIA could not set reachable joint target (%s DOF): %s",
+            len(joints),
+            exc,
+        )
+
+
+def _robot_dof_count(robot: Any | None) -> int:
+    default = len(REACHABLE_JOINT_DEGREES)
+    if robot is None:
+        return default
+    getter = getattr(robot, "get_joint_values", None)
+    if not callable(getter):
+        return default
+    try:
+        values = list(getter() or [])
+    except _PLACE_ERRORS:
+        return default
+    return len(values) if values else default
+
+
+def _is_origin_pose(pose: Pose) -> bool:
+    return pose.px == 0.0 and pose.py == 0.0 and pose.pz == 0.0
+
+
+def _robot_world_pose(robot: Any | None) -> Pose | None:
+    if robot is None:
+        return None
+    pose = getattr(robot, "world_pose", None)
+    if isinstance(pose, Pose):
+        return pose
+    getter = getattr(robot, "get_world_pose", None)
+    if callable(getter):
+        try:
+            value = getter()
+        except _PLACE_ERRORS:
+            value = None
+        if isinstance(value, Pose):
+            return value
+    product = getattr(robot, "product", None)
+    product_getter = getattr(product, "get_world_pose", None) if product else None
+    if callable(product_getter):
+        try:
+            value = product_getter()
+        except _PLACE_ERRORS:
+            value = None
+        if isinstance(value, Pose):
+            return value
+    return None
+
+
+def _tcp_pose_at_joints(robot: Any | None, joints: Sequence[float]) -> Pose | None:
+    if robot is None or not joints:
+        return None
+    setter = getattr(robot, "set_joint_values", None)
+    getter = getattr(robot, "get_joint_values", None)
+    if not callable(setter):
+        return None
+    previous: list[float] = []
+    if callable(getter):
+        try:
+            previous = list(getter() or [])
+        except _PLACE_ERRORS:
+            previous = []
+    try:
+        setter(list(joints))
+    except _PLACE_ERRORS:
+        return None
+    try:
+        return _best_tcp_pose(robot)
+    finally:
+        if previous:
+            try:
+                setter(previous)
+            except _PLACE_ERRORS:
+                logger.warning(
+                    "Could not restore joint values on '%s' after TCP sample.",
+                    getattr(robot, "name", ""),
+                )
+
+
+def _best_tcp_pose(robot: Any) -> Pose | None:
+    product = getattr(robot, "product", None)
+    named: Pose | None = None
+    farthest: Pose | None = None
+    farthest_dist = 0.0
+    for child in _walk_products(product):
+        pose = _product_world_pose(child)
+        if pose is None or _is_origin_pose(pose):
+            continue
+        label = (getattr(child, "name", None) or "").casefold()
+        if any(hint in label for hint in _TCP_NAME_HINTS):
+            named = pose
+            break
+        dist = pose.px * pose.px + pose.py * pose.py + pose.pz * pose.pz
+        if dist > farthest_dist:
+            farthest = pose
+            farthest_dist = dist
+    return named if named is not None else farthest
+
+
+def _walk_products(product: Any, *, depth: int = 0) -> list[Any]:
+    if product is None or depth > 12:
+        return []
+    found = [product]
+    getter = getattr(product, "get_children", None)
+    children: list[Any] = []
+    if callable(getter):
+        try:
+            children = list(getter() or [])
+        except _PLACE_ERRORS:
+            children = []
+    for child in children:
+        found.extend(_walk_products(child, depth=depth + 1))
+    return found
+
+
+def _product_world_pose(product: Any) -> Pose | None:
+    getter = getattr(product, "get_world_pose", None)
+    if not callable(getter):
+        pose = getattr(product, "world_pose", None)
+        return pose if isinstance(pose, Pose) else None
+    try:
+        pose = getter()
+    except _PLACE_ERRORS:
+        return None
+    return pose if isinstance(pose, Pose) else None
 
 
 def first_or_create_tag(

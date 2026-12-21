@@ -8,7 +8,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from pykuka.usertech import TechPackageError, TechPackageLoader
-from pykuka.usertech.model import InlineForm, MotionInlineForm, ScopeInlineForm
+from pykuka.usertech.model import (
+    CustomMotionInlineForm,
+    InlineForm,
+    MotionInlineForm,
+    ScopeInlineForm,
+)
 from pymercedes.mb_olp import UserTechMaps
 from pymercedes.mb_olp.ertc_proc_xml import (
     ErtcTechnologyConfig,
@@ -227,6 +232,21 @@ def summarize_usertech_xml(
                         icon=(form.inline_form_icon or "").strip(),
                         application=app.key,
                         motion_type=motion,
+                        key=form.key,
+                    )
+                )
+            elif isinstance(form, CustomMotionInlineForm):
+                teach = (form.name or form.key or "").strip() or form.key
+                name = f"{app.key}.{teach}" if app.key else teach
+                commands.append(
+                    CommandRow(
+                        name=name,
+                        inline_form=teach,
+                        form_kind="CustomMotionInlineForm",
+                        action_type="DoubleMoveMechanism",
+                        olp_info="OLPMoveAction",
+                        icon=(form.inline_form_icon or "").strip(),
+                        application=app.key,
                         key=form.key,
                     )
                 )

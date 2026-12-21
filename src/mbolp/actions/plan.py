@@ -9,7 +9,9 @@ from pathlib import Path
 
 from pykuka.usertech import TechPackageError, TechPackageLoader
 from pykuka.usertech.model import (
+    TEACHABLE_INLINE_FORMS,
     Application,
+    CustomMotionInlineForm,
     InlineForm,
     MotionInlineForm,
     ScopeInlineForm,
@@ -43,6 +45,9 @@ _TASK_NAME_FIELDS = {
 # LIN as its own token (Key_LIN_SPOT, LIN_MB_CL_Process) or a suffix (WeldLIN).
 _LIN_TOKEN = re.compile(r"(?:^|[^A-Za-z0-9])LIN(?:[^A-Za-z0-9]|$)", re.IGNORECASE)
 _LIN_SUFFIX = re.compile(r"[A-Za-z]LIN(?:[^A-Za-z]|$)", re.IGNORECASE)
+# CIRC / SCIRC as a token (Key_CIRC_SEAM) or a suffix (ArcMoveCIRC).
+_CIRC_TOKEN = re.compile(r"(?:^|[^A-Za-z0-9])S?CIRC(?:[^A-Za-z0-9]|$)", re.IGNORECASE)
+_CIRC_SUFFIX = re.compile(r"[A-Za-z]S?CIRC(?:[^A-Za-z]|$)", re.IGNORECASE)
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +71,7 @@ class PlannedOperation:
     action: PlannedAction
     needs_robot_motion: bool
     is_lin_motion: bool = False
+    is_circ_motion: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -199,7 +205,8 @@ def plan_usertech_xml(path: Path | str) -> PlannedTask | None:
     """Map one KUKA UserTech XML file to a RobotTask of inline-form actions.
 
     One operation and generic action per teachable inline form
-    (``InlineForm`` or ``MotionInlineForm``). Scope forms are skipped.
+    (``InlineForm``, ``MotionInlineForm``, or ``CustomMotionInlineForm``).
+    Scope forms are skipped.
     """
     xml = Path(path)
     loader = TechPackageLoader()
@@ -224,7 +231,7 @@ def plan_usertech_package(
         for form in app.inline_forms:
             if isinstance(form, ScopeInlineForm):
                 continue
-            if isinstance(form, (InlineForm, MotionInlineForm)):
+            if isinstance(form, TEACHABLE_INLINE_FORMS):
                 operations.append(plan_inline_form(form, app, proc, used_names))
     if not operations:
         return None
@@ -238,13 +245,13 @@ def plan_usertech_package(
 
 
 def plan_inline_form(
-    form: InlineForm | MotionInlineForm,
+    form: InlineForm | MotionInlineForm | CustomMotionInlineForm,
     app: Application,
     proc: str,
     used_operation_names: set[str],
 ) -> PlannedOperation:
     """Map one UserTech inline form to an operation plus generic-action spec."""
-    move = isinstance(form, MotionInlineForm)
+    move = isinstance(form, (MotionInlineForm, CustomMotionInlineForm))
     teach = _teach_name(form)
     command_name = exact_name(
         f"{app.key}.{teach}" if app.key else teach,
@@ -265,27 +272,53 @@ def plan_inline_form(
         action_icon=icon,
         before_reference=False,
     )
+    circ = move and _form_is_circ(form)
     return PlannedOperation(
         name=operation_name,
         action=action,
         needs_robot_motion=move,
-        is_lin_motion=move and _form_is_lin(form),
+        is_lin_motion=move and not circ and _form_is_lin(form),
+        is_circ_motion=circ,
     )
 
 
-def _teach_name(form: InlineForm | MotionInlineForm) -> str:
+def _teach_name(form: InlineForm | MotionInlineForm | CustomMotionInlineForm) -> str:
     if isinstance(form, MotionInlineForm):
         return (form.display_name or form.key or "").strip() or form.key
     return (form.name or form.key or "").strip() or form.key
 
 
-def _form_is_lin(form: InlineForm | MotionInlineForm) -> bool:
-    if not isinstance(form, MotionInlineForm):
+def _form_motion_tokens(
+    form: InlineForm | MotionInlineForm | CustomMotionInlineForm,
+) -> list[str]:
+    if isinstance(form, MotionInlineForm):
+        tokens = [form.default_motion_type or "", form.key, form.display_name or ""]
+        tokens.extend(motion.motion_type or "" for motion in form.motions)
+        return tokens
+    if isinstance(form, CustomMotionInlineForm):
+        return [form.key, form.name or "", form.display_text or ""]
+    return [form.key, form.name or ""]
+
+
+def _form_is_lin(
+    form: InlineForm | MotionInlineForm | CustomMotionInlineForm,
+) -> bool:
+    if not isinstance(form, (MotionInlineForm, CustomMotionInlineForm)):
         return False
-    tokens = [form.default_motion_type or "", form.key, form.display_name or ""]
-    tokens.extend(motion.motion_type or "" for motion in form.motions)
     return any(
-        is_lin_action_name(token) or token.casefold() == "lin" for token in tokens
+        is_lin_action_name(token) or token.casefold() == "lin"
+        for token in _form_motion_tokens(form)
+    )
+
+
+def _form_is_circ(
+    form: InlineForm | MotionInlineForm | CustomMotionInlineForm,
+) -> bool:
+    if not isinstance(form, (MotionInlineForm, CustomMotionInlineForm)):
+        return False
+    return any(
+        is_circ_action_name(token) or token.casefold() in {"circ", "scirc"}
+        for token in _form_motion_tokens(form)
     )
 
 
@@ -310,10 +343,9 @@ def plan_command(
         used_operation_names,
         fallback=command_name,
     )
-    lin = move and any(
-        is_lin_action_name(part)
-        for part in (command.name, command.command_key, command.inline_form or "")
-    )
+    parts = (command.name, command.command_key, command.inline_form or "")
+    circ = move and any(is_circ_action_name(part) for part in parts)
+    lin = move and not circ and any(is_lin_action_name(part) for part in parts)
     action = PlannedAction(
         name=command_name,
         action_type=action_type,
@@ -328,6 +360,7 @@ def plan_command(
         action=action,
         needs_robot_motion=move,
         is_lin_motion=lin,
+        is_circ_motion=circ,
     )
 
 
@@ -339,6 +372,16 @@ def is_lin_action_name(name: str) -> bool:
     if _LIN_TOKEN.search(text) is not None:
         return True
     return _LIN_SUFFIX.search(text) is not None
+
+
+def is_circ_action_name(name: str) -> bool:
+    """True when ``name`` is a CIRC motion (token ``CIRC``/``SCIRC`` or suffix)."""
+    text = (name or "").strip()
+    if not text:
+        return False
+    if _CIRC_TOKEN.search(text) is not None:
+        return True
+    return _CIRC_SUFFIX.search(text) is not None
 
 
 def summarize(tasks: Iterable[PlannedTask]) -> str:
