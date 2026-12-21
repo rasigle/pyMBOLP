@@ -11,8 +11,8 @@ All notable changes to the `pyMBOLP` project are recorded here.
   operations, `ViaOff` (cartesian retract), then `HOME` again with the same
   joints. Via and process tags sit at a reachable cartesian matching that
   pose. Motion commands get an explicit PTP, LIN, or CIRC RobotMotion. PTP
-  also gets the same joint target. Every RobotMotion sets tool and base
-  profile 1.
+  also gets the same joint target. Cartesian targets (ViaPoints, LIN, CIRC)
+  use KUKA config S2. Every RobotMotion sets tool and base profile 1.
 
 - `InputData.MbolpVersion` (`4.2`) is the global MBOLP version. Omitted work folders are created under `MBOLP_V4.2/` instead of `work/`. `MBOLPTargetPath` and `DefaultFolders` paths may use `{MbolpVersion}` and `{MbolpFolder}`. `{MbolpVersion}` in Technology XML comments uses this value.
 - Optional `Settings.TechnologyConversion.Comment` writes an XML comment as the first child of `<Root>` in each generated `Technology#*.xml`. The template supports placeholders such as `{Date}`, `{DailyBundle}`, `{MbolpVersion}`, `{ToolName}`, `{ToolVersion}`, `{ProcessCode}`. Override values with `CommentValues` or `Comment.Values`. `{Date:%d.%m.%Y}` sets an inline date format (`CommentDateFormat` default `%Y.%m.%d`). Example: `<!-- 2026.12.17 / DailyBundle_2026.12.16 / MB_OLP V4.2 / MB_Tech_Tool_1.0.1 -->`.

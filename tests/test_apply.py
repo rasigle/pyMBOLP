@@ -15,6 +15,7 @@ from pyv5robotlib.robot.motion import configure_robot_motion
 from pyv5robotlib.robot.task import clear_operations, list_operations
 
 from mbolp.actions.apply import (
+    CARTESIAN_CONFIG_S2,
     CIRCULAR_MOVE,
     DEFAULT_LIN_MOTION_PROFILE,
     DEFAULT_TAG,
@@ -31,6 +32,7 @@ from mbolp.actions.apply import (
     ApplyResult,
     ExistingTaskAction,
     V5ActionCatalogWriter,
+    _set_cartesian_config,
     _via_cartesian_pose,
     base_profile_candidates,
     cartesian_pose_from_motion,
@@ -579,6 +581,7 @@ class TestWriter:
     def test_motion_command_sets_ptp_lin_or_circ(self, monkeypatch: Any) -> None:
         robot = FakeRobot()
         types: list[int] = []
+        configs: list[int] = []
         monkeypatch.setattr(
             "mbolp.actions.apply.create_named_operation",
             lambda *_args: SimpleNamespace(name="OP"),
@@ -595,6 +598,10 @@ class TestWriter:
         monkeypatch.setattr(
             "mbolp.actions.apply._set_motion_type",
             lambda _motion, motion_type: types.append(motion_type),
+        )
+        monkeypatch.setattr(
+            "mbolp.actions.apply._set_cartesian_config",
+            lambda _motion, config=CARTESIAN_CONFIG_S2: configs.append(config),
         )
         writer = V5ActionCatalogWriter(robot, motion_tag=FakeTag("T1"))
         action = PlannedAction(
@@ -635,6 +642,33 @@ class TestWriter:
             FakeTag("T1"),
         )
         assert types == [JOINT_MOVE, LINEAR_MOVE, CIRCULAR_MOVE]
+        assert configs == [CARTESIAN_CONFIG_S2, CARTESIAN_CONFIG_S2]
+
+    def test_via_sets_cartesian_config_s2(self, monkeypatch: Any) -> None:
+        configs: list[int] = []
+        monkeypatch.setattr(
+            "mbolp.actions.apply.create_named_operation",
+            lambda *_args: SimpleNamespace(name="ViaTo"),
+        )
+        monkeypatch.setattr("mbolp.actions.apply.set_via_mode", lambda *_args: None)
+        monkeypatch.setattr(
+            "mbolp.actions.apply.ensure_robot_motion",
+            lambda *_args, **_kwargs: SimpleNamespace(name="RobotMotion"),
+        )
+        monkeypatch.setattr(
+            "mbolp.actions.apply._set_cartesian_config",
+            lambda _motion, config=CARTESIAN_CONFIG_S2: configs.append(config),
+        )
+        V5ActionCatalogWriter(FakeRobot())._apply_via(
+            FakeTask("T"), set(), VIA_TO_OPERATION_NAME, FakeTag("V")
+        )
+        assert configs == [CARTESIAN_CONFIG_S2]
+
+    def test_set_cartesian_config_writes_s2(self) -> None:
+        called: list[int] = []
+        motion = SimpleNamespace(set_config=lambda config: called.append(config))
+        _set_cartesian_config(motion)
+        assert called == [CARTESIAN_CONFIG_S2]
 
     def test_home_joint_values_use_reachable_ready_pose(self) -> None:
         writer = V5ActionCatalogWriter(FakeRobot())

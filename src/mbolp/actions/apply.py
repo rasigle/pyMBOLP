@@ -64,6 +64,8 @@ VIA_FALLBACK_X_MM = 800.0
 VIA_FALLBACK_Z_MM = 800.0
 # Typical 6-axis ready pose: A2 tucked, A3 up. DELMIA SetJointTarget uses radians.
 REACHABLE_JOINT_DEGREES = (0.0, -90.0, 90.0, 0.0, 0.0, 0.0)
+# KUKA S2. Same value MB_Tech_Tool writes with RobotMotion.SetConfig.
+CARTESIAN_CONFIG_S2 = 2
 _METERS_TO_MM = 1000.0
 _CARTESIAN_METERS_LIMIT = 20.0
 _TCP_NAME_HINTS = ("tcp", "flange", "tool")
@@ -71,6 +73,7 @@ _COM_ERRORS = COM_ERRORS
 _PLACE_ERRORS = (*COM_ERRORS, AttributeError, TypeError, RuntimeError, ValueError)
 
 __all__ = [
+    "CARTESIAN_CONFIG_S2",
     "CIRCULAR_MOVE",
     "DEFAULT_LIN_MOTION_PROFILE",
     "DEFAULT_TAG",
@@ -333,6 +336,8 @@ class V5ActionCatalogWriter:
             _set_motion_type(reference, motion_type)
             if motion_type == JOINT_MOVE:
                 _apply_joint_target(reference, self._program_joints_or_default())
+            else:
+                _set_cartesian_config(reference)
         action = ensure_generic_action(operation, planned.action, reference)
         set_action_attributes(action, planned.action)
 
@@ -403,7 +408,7 @@ class V5ActionCatalogWriter:
         name = unique_name((label,), used_names, fallback=label)
         operation = create_named_operation(task, name)
         set_via_mode(operation, VIA_MODE_VIA)
-        ensure_robot_motion(
+        motion = ensure_robot_motion(
             operation,
             tag,
             robot=self.robot,
@@ -411,6 +416,7 @@ class V5ActionCatalogWriter:
             tool_number=self.tool_number,
             base_number=self.base_number,
         )
+        _set_cartesian_config(motion)
 
     def _home_joint_values(self) -> list[float]:
         joints = reachable_joint_radians(self.robot)
@@ -475,6 +481,27 @@ def _set_motion_type(motion: Any, motion_type: int) -> None:
         logger.warning(
             "DELMIA could not set motion type %s on RobotMotion: %s",
             motion_type,
+            exc,
+        )
+
+
+def _set_cartesian_config(motion: Any, config: int = CARTESIAN_CONFIG_S2) -> None:
+    """Set KUKA S2 (DELMIA config 2) on a cartesian RobotMotion."""
+    try:
+        setter = getattr(motion, "set_config", None)
+        if callable(setter):
+            setter(config)
+            return
+        com = raw_com(motion)
+        raw_setter = getattr(com, "SetConfig", None)
+        if callable(raw_setter):
+            raw_setter(config)
+            return
+        raise AttributeError("SetConfig")
+    except _PLACE_ERRORS as exc:
+        logger.warning(
+            "DELMIA could not set cartesian config %s (S2) on RobotMotion: %s",
+            config,
             exc,
         )
 

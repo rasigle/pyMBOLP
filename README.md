@@ -225,7 +225,8 @@ are placed at a reachable cartesian that matches that home pose (DELMIA FK
 when available, otherwise a workspace point in front of the robot). PTP
 motions also get the same joint target. Every RobotMotion, including HOME
 and ViaPoints, is assigned tool and base number 1 (`TOOL1` / `BASE1`).
-LIN and CIRC also get a cartesian `m/s` motion profile.
+LIN and CIRC also get a cartesian `m/s` motion profile. Cartesian
+targets (ViaPoints, LIN, CIRC) use KUKA config S2 (`SetConfig(2)`).
 
 For each non-process UserTech XML (no ProcessCode in MasterConfig, and not
 a `NoDelivery` package or XML name):
